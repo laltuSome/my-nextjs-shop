@@ -9,6 +9,7 @@ use Store\Core\CacheRevalidator;
 use Store\Core\Database;
 use Store\Core\Http;
 use Store\Core\RateLimiter;
+use Store\Core\StockReservations;
 
 final class ApiController
 {
@@ -180,6 +181,7 @@ final class ApiController
     private function createOrder(): never
     {
         RateLimiter::enforce('orders', 10, 3600);
+        StockReservations::expire($this->db, 100);
         $data = Http::body();
         $name = Http::requiredString($data, 'name', 160);
         $phone = $this->phone($data['phone'] ?? null);
@@ -200,21 +202,26 @@ final class ApiController
         $this->assertPaymentEnabled($method);
         $priced = [];
         $subtotal = 0.0;
+        $aggregateQuantities = [];
         $this->db->beginTransaction();
         try {
             foreach ($items as $item) {
-                if (!is_array($item) || filter_var($item['productId'] ?? null, FILTER_VALIDATE_INT) === false) Http::json(['error' => 'Invalid product'], 422);
+                $productId = is_array($item) ? filter_var($item['productId'] ?? null, FILTER_VALIDATE_INT) : false;
+                if ($productId === false || $productId < 1) Http::json(['error' => 'Invalid product'], 422);
                 $qty = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT);
                 if ($qty === false || $qty < 1 || $qty > 25) Http::json(['error' => 'Quantity must be between 1 and 25'], 422);
+                $variantId = $item['variantId'] ?? null;
+                if ($variantId !== null && (filter_var($variantId, FILTER_VALIDATE_INT) === false || (int)$variantId < 1)) Http::json(['error' => 'Invalid product variant'], 422);
+                $quantityKey = $productId . ':' . ($variantId === null ? 'product' : (string)(int)$variantId);
+                $aggregateQuantities[$quantityKey] = ($aggregateQuantities[$quantityKey] ?? 0) + $qty;
+                if ($aggregateQuantities[$quantityKey] > 25) Http::json(['error' => 'Combined quantity for a product or variant cannot exceed 25'], 422);
                 $stmt = $this->db->prepare("SELECT id,name,slug,regular_price,sale_price,stock,image_url FROM products WHERE id=? AND status='published' FOR UPDATE");
                 $stmt->execute([(int)$item['productId']]);
                 $product = $stmt->fetch();
                 if (!$product) Http::json(['error' => 'A selected product is no longer available'], 409);
                 $unitPrice = $product['sale_price'] !== null ? (float)$product['sale_price'] : (float)$product['regular_price'];
-                $variantId = $item['variantId'] ?? null;
                 $variantName = null;
                 if ($variantId !== null) {
-                    if (filter_var($variantId, FILTER_VALIDATE_INT) === false) Http::json(['error' => 'Invalid product variant'], 422);
                     $v = $this->db->prepare('SELECT id,name,regular_price,sale_price,stock FROM product_variants WHERE id=? AND product_id=? AND is_active=1 FOR UPDATE');
                     $v->execute([(int)$variantId, (int)$product['id']]);
                     $variant = $v->fetch();
@@ -304,8 +311,14 @@ final class ApiController
         $id=(int)($data['orderId'] ?? 0);
         $this->db->beginTransaction();
         try {
-            $q=$this->db->prepare("SELECT id FROM orders WHERE order_number=? AND payment_method='upi' AND payment_status IN ('unpaid','rejected') FOR UPDATE");
-            $q->execute([$orderNumber]); $orderId=(int)$q->fetchColumn();
+            $q=$this->db->prepare("SELECT id,expires_at FROM orders WHERE order_number=? AND payment_method='upi' AND payment_status IN ('unpaid','rejected') AND order_status<>'cancelled' FOR UPDATE");
+            $q->execute([$orderNumber]); $order=$q->fetch(); $orderId=(int)($order['id']??0);
+            if ($orderId && $order['expires_at'] !== null && strtotime($order['expires_at']) <= time()) {
+                StockReservations::release($this->db,$orderId);
+                $this->db->prepare("UPDATE orders SET order_status='cancelled' WHERE id=?")->execute([$orderId]);
+                $this->db->commit();
+                Http::json(['error'=>'This order has expired. Please place a new order.'],410);
+            }
             $pujaId=0;
             if (!$orderId) { $q=$this->db->prepare("SELECT id FROM puja_requests WHERE request_number=? AND payment_method='upi' AND payment_status IN ('unpaid','rejected') FOR UPDATE"); $q->execute([$orderNumber]); $pujaId=(int)$q->fetchColumn(); }
             if (!$orderId && !$pujaId) Http::json(['error'=>'Order not found or payment already submitted'],404);
@@ -375,9 +388,16 @@ final class ApiController
             $this->onlyRoles($user,['owner','admin','staff']); Auth::requireUser();
             $data=Http::body(); $status=$data['status']??'';
             if (!in_array($status,['new','confirmed','processing','shipped','delivered','completed','cancelled'],true)) Http::json(['error'=>'Invalid order status'],422);
-            $q=$this->db->prepare('UPDATE orders SET order_status=? WHERE id=?'); $q->execute([$status,(int)$id]);
-            if (!$q->rowCount()) Http::json(['error'=>'Order not found'],404);
-            $this->log($user,'order.status','orders',$id); Http::json(['ok'=>true]);
+            $this->db->beginTransaction();
+            try {
+                $q=$this->db->prepare('SELECT order_status FROM orders WHERE id=? FOR UPDATE'); $q->execute([(int)$id]); $orderStatus=$q->fetchColumn();
+                if ($orderStatus===false) Http::json(['error'=>'Order not found'],404);
+                if ($status==='cancelled' && in_array($orderStatus,['shipped','delivered','completed'],true)) Http::json(['error'=>'Shipped or completed orders cannot be cancelled'],409);
+                if ($status==='cancelled') StockReservations::release($this->db,(int)$id);
+                $this->db->prepare('UPDATE orders SET order_status=? WHERE id=?')->execute([$status,(int)$id]);
+                $this->log($user,'order.status','orders',$id); $this->db->commit();
+            } catch (\\Throwable $error) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $error; }
+            Http::json(['ok'=>true]);
         }
         if ($resource==='puja-requests' && $id && $action==='status' && ($_SERVER['REQUEST_METHOD']??'')==='PATCH') {
             $this->onlyRoles($user,['owner','admin','staff']); Auth::requireUser();
