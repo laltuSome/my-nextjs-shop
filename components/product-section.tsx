@@ -1,5 +1,9 @@
+"use client"
+
+import Image from "next/image"
 import Link from "next/link"
-import { ArrowRight, MessageCircle, Eye } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { useStoreSettings } from "@/components/store-settings-provider"
 import { Button } from "@/components/ui/button"
 import type { Product } from "@/lib/types"
 
@@ -11,14 +15,12 @@ interface ProductSectionProps {
 }
 
 export function ProductSection({ title, subtitle, products, viewAllHref }: ProductSectionProps) {
+  const settings = useStoreSettings()
+  const whatsappNumber = settings.whatsappNumber.replace(/\D/g, "")
+  const getOrderHref = (product: Product) => whatsappNumber
+    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello, I am interested in ${product.title}.`)}`
+    : `/checkout?productId=${encodeURIComponent(String(product.id))}`
   if (products.length === 0) return null
-
-  const getWhatsAppLink = (product: Product) => {
-    const message = encodeURIComponent(
-      `Namaskar! I am interested in this product:\n\n*Product:* ${product.title}\n*Price:* ₹${product.salePrice || product.price}\n\nPlease provide more details.`
-    );
-    return `https://wa.me/918637824619?text=${message}`;
-  };
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16">
@@ -43,12 +45,15 @@ export function ProductSection({ title, subtitle, products, viewAllHref }: Produ
           <div key={product.id} className="group flex flex-col bg-white rounded-3xl border border-gray-100 p-4 hover:shadow-xl transition-all duration-300">
             
             {/* Image Container */}
-            <Link href={`/product/${product.slug}`} className="relative aspect-square overflow-hidden rounded-2xl mb-5 bg-gray-50">
-              <img 
-                src={product.image || '/placeholder.webp'} 
-                alt={product.title} 
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-              />
+            <Link href={`/product/${product.slug}`} className="relative mb-5 flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-muted">
+              {product.image ? <Image
+                src={product.image}
+                alt={product.title}
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                unoptimized
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+              /> : <span className="text-sm text-muted-foreground">Image unavailable</span>}
             </Link>
 
             {/* Info Section */}
@@ -59,41 +64,26 @@ export function ProductSection({ title, subtitle, products, viewAllHref }: Produ
                 </h3>
               </Link>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-[#772237]">
-                  ₹{product.salePrice || product.price}
+                <span className="text-3xl font-black text-primary">
+                  {settings.currencySymbol}{Number(product.salePrice ?? product.price).toFixed(2)}
                 </span>
-                {product.salePrice && (
-                  <span className="text-sm text-gray-400 line-through">₹{product.price}</span>
+                {product.salePrice !== undefined && product.salePrice < product.price && (
+                  <span className="text-sm text-muted-foreground line-through">{settings.currencySymbol}{Number(product.price).toFixed(2)}</span>
                 )}
               </div>
             </div>
 
             {/* Action Buttons - View & Order */}
-            <div className="grid grid-cols-2 gap-2 mt-auto">
-  {/* Details Button - Filled with Theme Color */}
-  <Link href={`/product/${product.slug}`} className="w-full">
-    <Button 
-      variant="default" 
-      className="w-full h-11 rounded-xl bg-[#772237] text-white font-bold text-sm border-none hover:bg-[#772237]"
-    >
-      Details
-    </Button>
-  </Link>
-  
-  {/* Order Button - Custom Orange Color (#ed701d) */}
-  <a 
-    href={getWhatsAppLink(product)}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="w-full"
-  >
-    <Button 
-      className="w-full h-11 rounded-xl bg-[#ed701d] text-white font-bold text-sm border-none hover:bg-[#ed701d] shadow-sm"
-    >
-      Order
-    </Button>
-  </a>
-</div>
+            <div className="mt-auto grid grid-cols-2 gap-2">
+              <Button asChild variant="outline" className="h-11 w-full rounded-xl font-semibold">
+                <Link href={`/product/${product.slug}`}>Details</Link>
+              </Button>
+              <Button asChild className="h-11 w-full rounded-xl font-semibold">
+                <a href={getOrderHref(product)} target={whatsappNumber ? "_blank" : undefined} rel={whatsappNumber ? "noopener noreferrer" : undefined}>
+                  {whatsappNumber ? "Order on WhatsApp" : "Order"}
+                </a>
+              </Button>
+            </div>
           </div>
         ))}
       </div>

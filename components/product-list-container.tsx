@@ -37,9 +37,9 @@ export function ProductListContainer({ initialProducts }: { initialProducts: Pro
           <h1 className="font-serif text-4xl md:text-5xl font-black text-[#772237] uppercase">Premium Collection</h1>
           <div className="w-20 h-2 bg-[#ed701d] mt-2 rounded-full"></div>
         </div>
-        <div className="w-full md:w-2/3 h-[250px] rounded-[2.5rem] overflow-hidden shadow-xl border-4 border-white bg-[#772237]/10">
-          <img src="https://via.placeholder.com/900x300/772237/ffffff?text=Filter+Without+Reloading" className="w-full h-full object-cover" alt="Banner" />
-        </div>
+        {initialProducts[0]?.image && <div className="relative h-[250px] w-full overflow-hidden rounded-[2.5rem] border bg-muted md:w-2/3">
+          <img src={initialProducts[0].image} className="h-full w-full object-cover" alt={initialProducts[0].title} />
+        </div>}
       </div>
 
       <div className="flex flex-col md:flex-row gap-10">

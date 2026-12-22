@@ -1,0 +1,38 @@
+ALTER TABLE payments
+  ADD CONSTRAINT payments_puja_request_fk FOREIGN KEY (puja_request_id) REFERENCES puja_requests(id);
+
+INSERT INTO settings (setting_key, setting_value) VALUES
+  ('brand_name', JSON_QUOTE('Rudranjali Store')),
+  ('website_name', JSON_QUOTE('Rudranjali Store')),
+  ('website_url', JSON_QUOTE('https://rudranjalistore.vercel.app')),
+  ('website_description', JSON_QUOTE('Premium handcrafted dresses and accessories for Laddu Gopal.')),
+  ('currency_symbol', JSON_QUOTE('₹')),
+  ('whatsapp_number', JSON_QUOTE('')),
+  ('phone_number', JSON_QUOTE('')),
+  ('email', JSON_QUOTE('')),
+  ('business_address', JSON_QUOTE('')),
+  ('business_hours', JSON_QUOTE('')),
+  ('support_message', JSON_QUOTE('')),
+  ('announcement_bar', JSON_QUOTE('')),
+  ('logo_url', JSON_QUOTE('')),
+  ('favicon_url', JSON_QUOTE('')),
+  ('social_links', JSON_OBJECT()),
+  ('header', JSON_OBJECT()),
+  ('footer', JSON_OBJECT()),
+  ('navigation_menus', JSON_ARRAY(JSON_OBJECT('label','Home','href','/'),JSON_OBJECT('label','Products','href','/products'),JSON_OBJECT('label','Puja Fardo','href','/puja-fardo'))),
+  ('fonts', JSON_OBJECT('body','sans','heading','serif')),
+  ('colors', JSON_OBJECT()),
+  ('typography', JSON_OBJECT('bodyLineHeight',1.5)),
+  ('buttons', JSON_OBJECT('radius',0.5)),
+  ('seo_robots', JSON_OBJECT('index',true,'follow',true)),
+  ('hero', JSON_OBJECT('title','','subtitle','','image_url','','button_label','','button_href','/products')),
+  ('seo_defaults', JSON_OBJECT('title','Rudranjali Store','description','Premium handcrafted dresses and accessories for Laddu Gopal.')),
+  ('upi_id', JSON_QUOTE('')),
+  ('upi_account_name', JSON_QUOTE('')),
+  ('upi_qr_url', JSON_QUOTE('')),
+  ('upi_instructions', JSON_QUOTE('')),
+  ('online_payment_enabled', CAST('false' AS JSON)),
+  ('cod_enabled', CAST('true' AS JSON)),
+  ('shipping_flat_rate', CAST('0' AS JSON)),
+  ('shipping_free_threshold', CAST('null' AS JSON))
+ON DUPLICATE KEY UPDATE setting_key=VALUES(setting_key);

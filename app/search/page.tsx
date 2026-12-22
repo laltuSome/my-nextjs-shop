@@ -3,10 +3,11 @@ import { getProducts } from "@/lib/wordpress"
 import { ProductCard } from "@/components/product-card"
 import { SearchForm } from "@/components/search-form"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
+import { getStoreSettings } from "@/lib/store-settings"
 
-export const metadata: Metadata = {
-  title: "Search Products",
-  description: "Search our collection of Laddu Gopal dresses, accessories, and singhasan.",
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getStoreSettings()
+  return { title: "Search Products", description: settings.seoDescription, robots: { index: false, follow: false }, alternates: { canonical: new URL("/search", settings.websiteUrl) } }
 }
 
 export default async function SearchPage({

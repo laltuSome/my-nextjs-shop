@@ -1,8 +1,92 @@
 import type { Product, Category, WPProduct, WPCategory } from "./types"
 
-const WP_API_URL = "https://bhaktistore.sajadvertising.com/wp-json/wp/v2"
+const WP_API_URL = (process.env.LEGACY_WP_API_URL || "").replace(/\/$/, "")
+const CMS_API_URL = (process.env.CMS_API_URL || process.env.NEXT_PUBLIC_CMS_API_URL || "").replace(/\/$/, "")
 
-// --- WordPress API Helpers ---
+type CmsProduct = Record<string, unknown> & {
+  id: number
+  name: string
+  slug: string
+  description?: string | null
+  excerpt?: string | null
+  regular_price: number | string
+  sale_price?: number | string | null
+  image_url?: string | null
+  gallery?: { url: string; alt?: string }[] | null
+  size_guide_url?: string | null
+  material?: string | null
+  is_bestseller?: number | boolean
+  is_new_arrival?: number | boolean
+  is_combo?: number | boolean
+  thakur_type?: string | null
+  rating?: number | string | null
+  stock?: number | string
+  seo_title?: string | null
+  seo_description?: string | null
+  canonical_url?: string | null
+  noindex?: number | boolean
+  updated_at?: string | null
+  custom_fields?: Record<string, unknown> | null
+  categories?: { id: number; name: string; slug: string }[] | null
+  variants?: { id: number; name: string; regular_price: number | string; sale_price?: number | string | null; stock: number }[] | null
+}
+
+async function cmsRows<T>(resource: string): Promise<T[]> {
+  const response = await fetch(`${CMS_API_URL}/public/${resource}`, { next: { revalidate: 60, tags: [`cms-${resource}`] } })
+  if (!response.ok) throw new Error(`CMS request failed (${response.status})`)
+  const payload = await response.json() as { data?: T[] }
+  return Array.isArray(payload.data) ? payload.data : []
+}
+
+function cmsAssetUrl(value: string | null | undefined): string {
+  if (!value) return ""
+  if (/^https?:\/\//i.test(value)) return value
+  try { return new URL(value, new URL(CMS_API_URL).origin).toString() } catch { return value }
+}
+
+function transformCmsProduct(row: CmsProduct): Product {
+  const custom = row.custom_fields || {}
+  const regularPrice = Number(row.regular_price || 0)
+  const salePrice = row.sale_price === null || row.sale_price === undefined ? undefined : Number(row.sale_price)
+  const variants = (row.variants || []).map((variant) => ({
+    id: Number(variant.id),
+    size: String(variant.name),
+    slug: `${row.slug}?variant=${variant.id}`,
+    regularPrice: Number(variant.regular_price),
+    salePrice: variant.sale_price === null || variant.sale_price === undefined ? null : Number(variant.sale_price),
+    stock: Number(variant.stock),
+  }))
+  return {
+    id: Number(row.id),
+    slug: row.slug,
+    title: row.name,
+    description: row.description || "",
+    excerpt: row.excerpt || "",
+    image: cmsAssetUrl(row.image_url),
+    gallery: (row.gallery || []).map((image) => ({ url: cmsAssetUrl(image.url), alt: image.alt || row.name })),
+    price: regularPrice,
+    salePrice,
+    size_guide: cmsAssetUrl(row.size_guide_url),
+    variants,
+    size: typeof custom.size === "string" ? custom.size : undefined,
+    material: row.material || undefined,
+    isBestseller: Boolean(row.is_bestseller),
+    isNewArrival: Boolean(row.is_new_arrival),
+    isCombo: Boolean(row.is_combo),
+    thakur_type: row.thakur_type || undefined,
+    rating: row.rating === null || row.rating === undefined ? undefined : Number(row.rating),
+    stock: Number(row.stock ?? 0),
+    seoTitle: row.seo_title || undefined,
+    seoDescription: row.seo_description || undefined,
+    canonicalUrl: row.canonical_url || undefined,
+    noindex: Boolean(row.noindex),
+    updatedAt: row.updated_at || undefined,
+    schemaJson: custom.schema_json,
+    categories: row.categories || [],
+  }
+}
+
+// WordPress remains a read-only compatibility source until the PHP API is configured.
 
 /**
  * Transforms WordPress API product data into our local Product type
@@ -28,7 +112,7 @@ function transformWPProduct(wp: WPProduct): Product {
     title: wp.title.rendered,
     description: wp.content.rendered,
     excerpt: wp.excerpt.rendered.replace(/<[^>]+>/g, ""),
-    image: media?.source_url || "/images/products/dress-1.jpg",
+    image: media?.source_url || "",
     gallery: acf?.product_gallery?.map((img: any) => ({ url: img.url, alt: img.alt })) || [],
     
     price: Number(acf?.price || 0),
@@ -36,7 +120,7 @@ function transformWPProduct(wp: WPProduct): Product {
     size: acf?.size || undefined,
     
     // সাইজ গাইড ইমেজ: এসিএফ না থাকলে ডিফল্ট ইমেজ
-    size_guide: sizeGuideImg || "/images/default-size-guide.jpg", 
+    size_guide: sizeGuideImg, 
 
     material: acf?.material || undefined,
     isBestseller: acf?.is_bestseller || false,
@@ -54,6 +138,8 @@ function transformWPProduct(wp: WPProduct): Product {
  * এটি টাইটেলের প্রথম অংশ এবং ক্যাটাগরি একদম নিখুঁতভাবে চেক করবে
  */
 export async function getProductVariants(currentProduct: Product): Promise<{size: string, slug: string}[]> {
+  if (CMS_API_URL) return (currentProduct.variants || []).map(({ size, slug }) => ({ size, slug }))
+  if (!WP_API_URL) return []
   try {
     // ১. টাইটেল থেকে মূল অংশ বের করা। যেমন: "Gopal Dress Red - 0" থেকে "Gopal Dress Red" নেওয়া।
     // আমরা হাইফেন (-) এর আগের অংশটুকু নেব।
@@ -117,6 +203,30 @@ export async function getProducts(params?: {
   thakur?: string    
   rating?: number    
 }): Promise<{ products: Product[]; total: number }> {
+  if (CMS_API_URL) {
+    try {
+      let products = (await cmsRows<CmsProduct>("products")).map(transformCmsProduct)
+      if (params?.search) {
+        const term = params.search.toLowerCase()
+        products = products.filter((product) => `${product.title} ${product.description} ${product.excerpt}`.toLowerCase().includes(term))
+      }
+      if (params?.category) products = products.filter((product) => product.categories.some((category) => category.slug === params.category))
+      if (params?.bestseller) products = products.filter((product) => product.isBestseller)
+      if (params?.newArrival) products = products.filter((product) => product.isNewArrival)
+      if (params?.combo) products = products.filter((product) => product.isCombo)
+      if (params?.material) products = products.filter((product) => product.material?.toLowerCase() === params.material?.toLowerCase())
+      if (params?.thakur) products = products.filter((product) => product.thakur_type?.toLowerCase() === params.thakur?.toLowerCase())
+      if (params?.rating) products = products.filter((product) => (product.rating || 0) >= (params.rating || 0))
+      const total = products.length
+      const perPage = Math.max(1, params?.perPage || 100)
+      const page = Math.max(1, params?.page || 1)
+      return { products: products.slice((page - 1) * perPage, page * perPage), total }
+    } catch (error) {
+      console.error("PHP CMS catalog request failed", error)
+      return { products: [], total: 0 }
+    }
+  }
+  if (!WP_API_URL) return { products: [], total: 0 }
   
   try {
     const queryParams = new URLSearchParams()
@@ -163,7 +273,23 @@ export async function getProducts(params?: {
   }
 }
 
+export async function getProductById(id: number | string): Promise<Product | null> {
+  if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) return null
+  if (CMS_API_URL) {
+    try { return (await cmsRows<CmsProduct>("products")).map(transformCmsProduct).find((product) => product.id === Number(id)) || null }
+    catch (error) { console.error("PHP CMS product request failed", error); return null }
+  }
+  if (!WP_API_URL) return null
+  const { products } = await getProducts({ perPage: 100 })
+  return products.find((product) => product.id === Number(id)) || null
+}
+
 export async function getProductBySlug(slug: string): Promise<Product | null> {
+  if (CMS_API_URL) {
+    try { return (await cmsRows<CmsProduct>("products")).map(transformCmsProduct).find((product) => product.slug === slug) || null }
+    catch (error) { console.error("PHP CMS product request failed", error); return null }
+  }
+  if (!WP_API_URL) return null
   try {
     const res = await fetch(`${WP_API_URL}/products?slug=${slug}&_embed=true`, {
       next: { revalidate: 60 },
@@ -178,20 +304,26 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
 }
 
 export async function getCategories(): Promise<Category[]> {
+  if (CMS_API_URL) {
+    try {
+      const rows = await cmsRows<Record<string, unknown> & { id: number; name: string; slug: string; description?: string; image_url?: string | null; product_count?: number }>("categories")
+      return rows.map((row) => ({ id: Number(row.id), name: row.name, slug: row.slug, count: Number(row.product_count || 0), description: row.description || "", image: cmsAssetUrl(row.image_url) }))
+    } catch (error) { console.error("PHP CMS category request failed", error); return [] }
+  }
+  if (!WP_API_URL) return []
   try {
     const res = await fetch(`${WP_API_URL}/product-category?per_page=100&hide_empty=false`, {
       next: { revalidate: 300 },
     })
     if (!res.ok) throw new Error("Failed to fetch categories")
     const data: WPCategory[] = await res.json()
-    return data.map((cat, index) => transformWPCategory(cat, index))
+    return data.map((cat) => transformWPCategory(cat))
   } catch (error) {
     return [] 
   }
 }
 
-function transformWPCategory(wp: WPCategory, index: number): Category {
-  const defaultImages = ["/images/categories/dresses.jpg", "/images/categories/accessories.jpg"];
+function transformWPCategory(wp: WPCategory): Category {
   let acfImage = "";
   if (wp.acf?.category_image) {
     acfImage = typeof wp.acf.category_image === "object" ? wp.acf.category_image?.url : wp.acf.category_image;
@@ -203,13 +335,66 @@ function transformWPCategory(wp: WPCategory, index: number): Category {
     slug: wp.slug,
     count: wp.count,
     description: wp.description || "",
-    image: acfImage || defaultImages[index % defaultImages.length],
+    image: acfImage,
   };
 }
 
-export function getWhatsAppLink(product: Product): string {
-  const message = encodeURIComponent(
-    `Namaskar! I am interested in ordering "${product.title}".\n\nPrice: Rs ${product.salePrice || product.price}\nSize: ${product.size || "N/A"}\n\nPlease share more details.`
-  )
-  return `https://wa.me/918637824619?text=${message}`
+export type CmsPageRecord = {
+  id: number
+  title: string
+  slug: string
+  content: string
+  sections: unknown
+  seo_title?: string | null
+  seo_description?: string | null
+  canonical_url?: string | null
+  og_image?: string | null
+  schema_json?: unknown
+  noindex?: number | boolean
+  updated_at?: string
+}
+
+export type CmsPostRecord = {
+  id: number
+  title: string
+  slug: string
+  excerpt: string
+  content: string
+  featured_image?: string | null
+  published_at?: string | null
+  seo_title?: string | null
+  seo_description?: string | null
+  canonical_url?: string | null
+  noindex?: number | boolean
+  updated_at?: string
+  categories?: { id: number; name: string; slug: string }[]
+  tags?: { id: number; name: string; slug: string }[]
+}
+
+export type CmsContentBlock = { id: number; title: string; slug: string; content: string }
+
+export async function getCmsContentBlocks(): Promise<CmsContentBlock[]> {
+  if (!CMS_API_URL) return []
+  try { return await cmsRows<CmsContentBlock>("content-blocks") }
+  catch (error) { console.error("PHP CMS content blocks request failed", error); return [] }
+}
+
+export async function getCmsPages(): Promise<CmsPageRecord[]> {
+  if (!CMS_API_URL) return []
+  try { return await cmsRows<CmsPageRecord>("pages") }
+  catch (error) { console.error("PHP CMS pages request failed", error); return [] }
+}
+
+export async function getCmsPageBySlug(slug: string): Promise<CmsPageRecord | null> {
+  return (await getCmsPages()).find((page) => page.slug === slug) || null
+}
+
+export async function getCmsPosts(): Promise<CmsPostRecord[]> {
+  if (!CMS_API_URL) return []
+  try { return await cmsRows<CmsPostRecord>("posts") }
+  catch (error) { console.error("PHP CMS posts request failed", error); return [] }
+}
+
+export async function getCmsPostBySlug(slug: string): Promise<CmsPostRecord | null> {
+  return (await getCmsPosts()).find((post) => post.slug === slug) || null
 }

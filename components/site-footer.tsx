@@ -1,89 +1,56 @@
+"use client"
+
 import Link from "next/link"
-import { Phone, MessageCircle } from "lucide-react"
-import { siteConfig } from "@/lib/config"
+import { MessageCircle, Phone, Mail, MapPin } from "lucide-react"
+import { useStoreSettings } from "@/components/store-settings-provider"
 
 export function SiteFooter() {
+  const settings = useStoreSettings()
+  const whatsapp = settings.whatsappNumber.replace(/\D/g, "")
+  const whatsappUrl = whatsapp.length >= 8 && whatsapp.length <= 15 ? `https://wa.me/${whatsapp}` : null
+
   return (
-    <footer className="border-t border-gray-200 bg-[#f1f1f1] text-gray-800">
+    <footer className="border-t border-border bg-muted text-foreground">
       <div className="mx-auto max-w-7xl px-4 py-16">
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
-          
-          {/* Brand & Logo Section */}
           <div className="flex flex-col gap-5">
-            <Link href="/" className="flex items-center gap-3 group">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#772237] text-white font-serif text-2xl font-black shadow-lg transition-transform group-hover:rotate-12">
-                B
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-black tracking-tighter text-[#772237] leading-none uppercase">
-                  {siteConfig.name}
-                </span>
-                <span className="text-[10px] font-bold tracking-[0.2em] text-[#ed701d] uppercase">
-                  Bhakti Store
-                </span>
-              </div>
+            <Link href="/" className="flex items-center gap-3">
+              {settings.logoUrl ? <img src={settings.logoUrl} alt={settings.brandName} className="h-12 max-w-40 object-contain" /> : <span className="flex size-12 items-center justify-center rounded-2xl bg-primary font-serif text-2xl font-bold text-primary-foreground">{settings.brandName.slice(0, 1)}</span>}
+              <span className="text-xl font-bold text-primary">{settings.brandName}</span>
             </Link>
-            <p className="text-sm leading-relaxed text-gray-600 font-medium">
-              Premium handcrafted dresses, accessories & singhasan for Laddu Gopal. Made with love and devotion for your deities.
-            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{settings.footer.tagline || settings.description}</p>
+            {settings.businessAddress && <p className="flex items-start gap-2 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{settings.businessAddress}</p>}
           </div>
 
-          {/* Quick Links */}
           <div>
-            <h3 className="mb-6 text-xs font-black uppercase tracking-[0.2em] text-[#772237]">Quick Links</h3>
-            <nav className="flex flex-col gap-3">
-              {["All Products", "Dresses", "Accessories", "Singhasan"].map((item) => (
-                <Link 
-                  key={item}
-                  href={item === "All Products" ? "/products" : `/category/${item.toLowerCase()}`} 
-                  className="text-sm font-semibold text-gray-500 hover:text-[#ed701d] transition-colors w-fit"
-                >
-                  {item}
-                </Link>
-              ))}
+            <h3 className="mb-6 text-xs font-bold uppercase tracking-[0.16em] text-primary">Quick Links</h3>
+            <nav className="flex flex-col gap-3" aria-label="Footer navigation">
+              {[...settings.navigation, ...settings.footer.customLinks].map((item) => <Link key={item.href} href={item.href} className="w-fit text-sm text-muted-foreground transition-colors hover:text-primary">{item.label}</Link>)}
             </nav>
           </div>
 
-          {/* Categories */}
-          <div>
-            <h3 className="mb-6 text-xs font-black uppercase tracking-[0.2em] text-[#772237]">Specialities</h3>
-            <nav className="flex flex-col gap-3">
-              <Link href="/category/festival" className="text-sm font-semibold text-gray-500 hover:text-[#ed701d] transition-colors w-fit">Festival Special</Link>
-              <Link href="/products?bestseller=true" className="text-sm font-semibold text-gray-500 hover:text-[#ed701d] transition-colors w-fit">Bestsellers</Link>
-              <Link href="/products?new=true" className="text-sm font-semibold text-gray-500 hover:text-[#ed701d] transition-colors w-fit">New Arrivals</Link>
-              <Link href="/category/jewelry" className="text-sm font-semibold text-gray-500 hover:text-[#ed701d] transition-colors w-fit">Shringar & Jewelry</Link>
+          {settings.footer.legalLinks.length > 0 && <div>
+            <h3 className="mb-6 text-xs font-bold uppercase tracking-[0.16em] text-primary">Information</h3>
+            <nav className="flex flex-col gap-3" aria-label="Store policies">
+              {settings.footer.legalLinks.map((item) => <Link key={item.href} href={item.href} className="w-fit text-sm text-muted-foreground hover:text-primary">{item.label}</Link>)}
             </nav>
-          </div>
+          </div>}
 
-          {/* Contact & Support */}
           <div>
-            <h3 className="mb-6 text-xs font-black uppercase tracking-[0.2em] text-[#772237]">Support</h3>
+            <h3 className="mb-6 text-xs font-bold uppercase tracking-[0.16em] text-primary">Support</h3>
             <div className="flex flex-col gap-4">
-              <a
-                href={`https://wa.me/${siteConfig.whatsapp}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#1da851] hover:scale-105 active:scale-95"
-              >
-                <MessageCircle className="h-5 w-5" />
-                WhatsApp Us
-              </a>
-              <div className="space-y-1">
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-tight">Business Hours</p>
-                <p className="text-xs font-semibold text-gray-600">
-                  Mon - Sat: 10:00 AM - 8:00 PM
-                </p>
-              </div>
+              {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"><MessageCircle className="size-5" />WhatsApp</a>}
+              {settings.phoneNumber && <a href={`tel:${settings.phoneNumber}`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><Phone className="size-4" />{settings.phoneNumber}</a>}
+              {settings.email && <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><Mail className="size-4" />{settings.email}</a>}
+              {settings.businessHours && <div className="flex flex-col gap-1"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business hours</p><p className="text-sm text-muted-foreground">{settings.businessHours}</p></div>}
             </div>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="mt-16 border-t border-gray-300 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-[11px] font-bold uppercase tracking-widest text-gray-400">
-          <p>&copy; {new Date().getFullYear()} {siteConfig.name}. Handcrafted with Devotion.</p>
-          <div className="flex gap-6">
-            <Link href="/privacy" className="hover:text-[#772237]">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-[#772237]">Terms of Service</Link>
+        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 text-xs text-muted-foreground md:flex-row">
+          <p>{settings.footer.copyrightText || `© ${new Date().getFullYear()} ${settings.websiteName}`}</p>
+          <div className="flex flex-wrap justify-center gap-4">
+            {Object.entries(settings.socialLinks).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="capitalize hover:text-primary">{name}</a>)}
           </div>
         </div>
       </div>

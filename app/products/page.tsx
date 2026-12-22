@@ -1,14 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { getProducts } from "@/lib/wordpress" 
+import Image from "next/image"
+import { getProducts } from "@/lib/wordpress"
+import { getStoreSettings } from "@/lib/store-settings"
 import { ProductCard } from "@/components/product-card"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
 import { ProductFilters } from "@/components/ProductFilters"
-
-export const metadata: Metadata = {
-  title: "All Products",
-  description: "Browse our complete collection of Laddu Gopal dresses.",
-}
 
 interface PageProps {
   searchParams: Promise<{ 
@@ -22,14 +19,26 @@ interface PageProps {
   }>
 }
 
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const [params, settings] = await Promise.all([searchParams, getStoreSettings()])
+  const title = params.bestseller === "true" ? "Bestsellers" : params.new === "true" ? "New Arrivals" : "All Products"
+  const hasFilters = Boolean(params.q || params.material || params.thakur || params.price || params.rating)
+  const canonical = new URL("/products", settings.websiteUrl)
+  return { title, description: settings.seoDescription, alternates: { canonical }, robots: { index: settings.robots.index && !hasFilters, follow: settings.robots.follow } }
+}
+
 export default async function ProductsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   
-  const { products } = await getProducts({
-    bestseller: params.bestseller === "true" || undefined,
-    newArrival: params.new === "true" || undefined,
-    search: params.q || undefined, 
-  });
+  const [{ products }, settings] = await Promise.all([
+    getProducts({
+      bestseller: params.bestseller === "true" || undefined,
+      newArrival: params.new === "true" || undefined,
+      search: params.q || undefined,
+      perPage: 100,
+    }),
+    getStoreSettings(),
+  ])
 
   // --- Filter Logic ---
   let filteredProducts = products;
@@ -65,7 +74,11 @@ export default async function ProductsPage({ searchParams }: PageProps) {
     );
   }
 
-  const title = params.bestseller === "true" ? "Bestsellers" : params.new === "true" ? "New Arrivals" : "All Products";
+    const title = params.bestseller === "true" ? "Bestsellers" : params.new === "true" ? "New Arrivals" : "All Products"
+  const materials = [...new Set(products.map((product) => product.material).filter((value): value is string => Boolean(value)))].sort()
+  const thakurs = [...new Set(products.map((product) => product.thakur_type).filter((value): value is string => Boolean(value)))].sort()
+  const prices = [...new Set(products.map((product) => Number(product.salePrice ?? product.price)).filter((price) => Number.isFinite(price) && price > 0))].sort((a, b) => a - b).slice(0, 12)
+;
 
   return (
     <>
@@ -83,22 +96,18 @@ export default async function ProductsPage({ searchParams }: PageProps) {
               {title}
             </h1>
            
-            <p className="text-gray-500  font-medium">Handcrafted with love for your deities.</p>
+            <p className="font-medium text-muted-foreground">{settings.description}</p>
           </div>
 
-          <div className="w-full md:w-2/3 h-[250px] md:h-[300px] rounded-[2.5rem] overflow-hidden shadow-xl border-4 border-white bg-[#772237]/5">
-            <img 
-              src="https://via.placeholder.com/900x300/772237/ffffff?text=Premium+Handmade+Collection" 
-              alt="Banner" 
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {products[0]?.image && <div className="relative h-[250px] w-full overflow-hidden rounded-[2.5rem] border bg-muted md:h-[300px] md:w-2/3">
+            <Image src={products[0].image} alt={products[0].title} fill sizes="(max-width: 768px) 100vw, 66vw" unoptimized className="object-cover" />
+          </div>}
         </div>
 
         <div className="flex flex-col md:flex-row gap-10">
           {/* Sidebar Area */}
           <aside className="w-full md:w-64">
-             <ProductFilters />
+             <ProductFilters thakurs={thakurs} materials={materials} prices={prices} />
           </aside>
 
           {/* Product Grid Area */}

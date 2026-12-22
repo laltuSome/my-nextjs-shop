@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import Image from "next/image"
 import { ChevronLeft } from "lucide-react"
 import { getProducts, getCategories } from "@/lib/wordpress"
+import { getStoreSettings } from "@/lib/store-settings"
 import { ProductCard } from "@/components/product-card"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
 
@@ -11,11 +13,17 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const categories = await getCategories()
+  const [categories, settings] = await Promise.all([getCategories(), getStoreSettings()])
   const cat = categories.find((c) => c.slug === slug)
+  const canonical = new URL(`/category/${encodeURIComponent(slug)}`, settings.websiteUrl)
+  const title = cat ? cat.name : "Category"
+  const description = cat?.description || settings.seoDescription
   return {
-    title: cat ? cat.name : "Category",
-    description: cat?.description || `Browse products in ${slug} category`,
+    title,
+    description,
+    alternates: { canonical },
+    robots: { index: settings.robots.index, follow: settings.robots.follow },
+    openGraph: { title, description, url: canonical, siteName: settings.websiteName, type: "website", images: cat?.image ? [{ url: cat.image, alt: cat.name }] : [] },
   }
 }
 
@@ -50,14 +58,9 @@ export default async function CategoryPage({ params }: Props) {
           <p className="mt-1 text-sm font-bold text-[#ed701d]">{products.length} Products Found</p>
         </div>
 
-        {/* 3. Banner Image Third (Placeholder for all categories) */}
-        <div className="relative w-full h-[200px] md:h-[300px]  overflow-hidden mb-10 ">
-          <img 
-            src="https://via.placeholder.com/1200x400/772237/ffffff?text=Premium+Collection" 
-            alt="Category Banner"
-            className="w-full h-full object-cover"
-          />
-        </div>
+        {category?.image && <div className="relative mb-10 h-[200px] w-full overflow-hidden rounded-xl bg-muted md:h-[300px]">
+          <Image src={category.image} alt={category.name} fill sizes="100vw" unoptimized className="object-cover" />
+        </div>}
 
         {/* 4. Product Grid */}
         {products.length > 0 ? (

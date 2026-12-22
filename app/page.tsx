@@ -7,6 +7,14 @@ import { PujaFardoCTA } from "@/components/PujaFardoCTA"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
 import { getProducts, getCategories } from "@/lib/wordpress"
 import { ComboSection } from "@/components/ComboSection"
+import type { Metadata } from "next"
+import { getStoreSettings } from "@/lib/store-settings"
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getStoreSettings()
+  const canonical = new URL("/", settings.websiteUrl)
+  return { title: settings.seoTitle, description: settings.seoDescription, alternates: { canonical }, openGraph: { url: canonical, title: settings.seoTitle, description: settings.seoDescription, siteName: settings.websiteName } }
+}
 
 export default async function HomePage() {
   // Fetching data from WordPress API in parallel
@@ -14,17 +22,21 @@ export default async function HomePage() {
     categories, 
     { products: bestsellers }, 
     { products: newArrivals },
-    { products: combos }
+    { products: combos },
+    { products: catalog }
   ] = await Promise.all([
     getCategories(),
     getProducts({ bestseller: true }),
     getProducts({ newArrival: true }),
-    getProducts({ combo: true, perPage: 3 }), 
+    getProducts({ combo: true, perPage: 3 }),
+    getProducts({ perPage: 100 }),
   ])
+  const prices = catalog.map((product) => Number(product.salePrice ?? product.price)).filter((price) => Number.isFinite(price) && price > 0)
+  const startingPrice = prices.length ? Math.min(...prices) : null
 
   return (
     <>
-      <HeroSection />
+      <HeroSection startingPrice={startingPrice} />
       
       <CategoryGrid categories={categories} />
 

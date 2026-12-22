@@ -1,49 +1,26 @@
+"use client"
+
 import { MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { siteConfig } from "@/lib/config"
+import { useStoreSettings } from "@/components/store-settings-provider"
 
 export function WhatsAppCTA() {
+  const settings = useStoreSettings()
+  const number = settings.whatsappNumber.replace(/\D/g, "")
+  const whatsappUrl = number.length >= 8 && number.length <= 15 ? `https://wa.me/${number}?text=${encodeURIComponent(`Hello, I have a question about ${settings.websiteName}.`)}` : null
+  const paymentMethods = [settings.codEnabled && "Cash on delivery", settings.upiEnabled && "UPI payment"].filter(Boolean)
+
   return (
-    <section className="relative overflow-hidden bg-[#772237] py-16"> 
-      {/* Background Decor Elements - Full Width-এ সুন্দর দেখাবে */}
-      <div className="absolute left-0 top-0 h-full w-full opacity-10 pointer-events-none">
-        <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-white" />
-        <div className="absolute -right-20 -bottom-20 h-96 w-96 rounded-full bg-[#ed701d]" />
-      </div>
-
-      <div className="relative z-10 mx-auto max-w-7xl px-4 text-center">
-        <div className="flex flex-col items-center gap-4">
-          
-          <h2 className="font-serif text-3xl font-black text-white md:text-4xl uppercase tracking-tighter">
-            Order via WhatsApp
-          </h2>
-          
-          <p className="max-w-xl text-white/80 text-base md:text-lg leading-relaxed">
-            আপনার পছন্দের ডিজাইনটি খুঁজে পাচ্ছেন না? সরাসরি হোয়াটসঅ্যাপে মেসেজ দিন, আমরা সাহায্য করব।
-          </p>
-
-          <a
-            href={`https://wa.me/${siteConfig.whatsapp}?text=${encodeURIComponent("Namaskar! I would like to order from Bhakti Store. Please help me find the right product.")}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4"
-          >
-            <Button
-              className="bg-[#ed701d] text-white hover:bg-[#d66318] gap-3 rounded-full px-10 py-7 text-lg font-bold transition-all hover:scale-105 shadow-xl border-b-4 border-[#b55210] active:border-b-0"
-            >
-              <MessageSquare className="h-6 w-6" />
-              Start Chatting
-            </Button>
-          </a>
-
-          {/* Features Bar - একটু গ্যাপ দিয়ে সাজানো */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[#ed701d]">
-            <span className="bg-white/10 px-3 py-1 rounded-full text-white">● Secure Payments</span>
-            <span className="bg-white/10 px-3 py-1 rounded-full text-white">● Fast Delivery</span>
-            <span className="bg-white/10 px-3 py-1 rounded-full text-white">● Easy Returns</span>
-            <span className="bg-white/10 px-3 py-1 rounded-full text-white">● COD Available</span>
-          </div>
-        </div>
+    <section className="bg-primary py-16 text-primary-foreground">
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 text-center">
+        <h2 className="text-balance font-serif text-3xl font-bold md:text-4xl">{whatsappUrl ? "Questions about an order?" : "How can we help?"}</h2>
+        <p className="max-w-xl text-pretty text-base leading-relaxed opacity-90">{settings.supportMessage || "Get in touch with the store for product and order support."}</p>
+        {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-2">
+          <Button className="gap-3 rounded-full bg-secondary px-8 py-6 text-secondary-foreground hover:bg-secondary/90">
+            <MessageSquare className="size-5" aria-hidden="true" />Message on WhatsApp
+          </Button>
+        </a>}
+        {paymentMethods.length > 0 && <p className="text-sm opacity-90">Available payment methods: {paymentMethods.join(" · ")}</p>}
       </div>
     </section>
   )

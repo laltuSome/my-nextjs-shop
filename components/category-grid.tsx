@@ -26,13 +26,14 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
           >
             {/* Aspect Ratio পরিবর্তন করে ১:১ (Square) বা ৩:৪ করা হয়েছে বড় দেখানোর জন্য */}
             <div className="relative aspect-[4/5] w-full"> 
-              <Image
+              {cat.image ? <Image
                 src={cat.image}
                 alt={cat.name}
                 fill
+                unoptimized
                 className="object-cover transition-transform duration-700 group-hover:scale-110"
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              />
+              /> : <div className="absolute inset-0 bg-muted" aria-hidden="true" />}
               {/* Overlay Gradient */}
               <div className="absolute inset-0 bg-gradient-to-t from-[#772237]/90 via-transparent to-transparent opacity-80 transition-opacity group-hover:opacity-100" />
             </div>

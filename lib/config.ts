@@ -1,6 +1,5 @@
 export const siteConfig = {
-  name: "jay gopal vastra",
-  description: "Premium handcrafted dresses, accessories & singhasan for Laddu Gopal. Order via WhatsApp.",
-  whatsapp: "918637824619",
-  url: "https://bhaktistore.sajadvertising.com",
+  name: "Rudranjali Store",
+  description: "Handcrafted dresses and accessories for Laddu Gopal.",
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://rudranjalistore.vercel.app",
 }

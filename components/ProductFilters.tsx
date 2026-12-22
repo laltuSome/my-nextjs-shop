@@ -4,8 +4,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Star } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useEffect, useState, useTransition } from "react";
+import { useStoreSettings } from "@/components/store-settings-provider";
 
-export function ProductFilters() {
+type ProductFiltersProps = { thakurs: string[]; materials: string[]; prices: number[] }
+
+export function ProductFilters({ thakurs, materials, prices }: ProductFiltersProps) {
+  const settings = useStoreSettings()
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -29,34 +33,6 @@ export function ProductFilters() {
     }, 500);
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
-
-// Updated Lists for Frontend Filters
-  const thakurs = [
-    'Gopal', 
-    'Radha Ghera', 
-    'Laxmi Sari', 
-    'Laxmi Ghera', 
-    'Ganesh Dhuti', 
-    'Radha Krishna Set', 
-    'Nitai Gaur Set', 
-    'Jagannath Vastra',
-    'Hair / Chul',      // Notun Add
-    'Jewelry / Shringar' // Notun Add
-  ];
-
-  const materials = [
-    'Cotton', 
-    'Silk', 
-    'Khadi', 
-    'Net', 
-    'Velvet', 
-    'Satin', 
-    'Banarasi', 
-    'Wool',
-    'Metal / Stone'     // Jewelry-r jonno material
-  ];
-
-  const prices = ['50', '100', '150', '200', '300', '500', '1000'];
 
   return (
     <div className={`space-y-8 ${isPending ? 'opacity-50' : 'opacity-100'} transition-opacity`}>
@@ -94,19 +70,19 @@ export function ProductFilters() {
 
       {/* 3. Price Filter Buttons */}
       <div className="space-y-3">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Price (Fixed)</h4>
+        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Catalog prices</h4>
         <div className="grid grid-cols-2 gap-2">
           {prices.map((p) => (
             <button
               key={p}
-              onClick={() => updateFilter("price", searchParams.get("price") === p ? "" : p)}
+              onClick={() => updateFilter("price", searchParams.get("price") === String(p) ? "" : String(p))}
               className={`py-2 px-1 text-xs font-bold rounded-lg border transition-all ${
-                searchParams.get("price") === p 
+                searchParams.get("price") === String(p) 
                 ? 'bg-[#772237] border-[#772237] text-white shadow-md' 
                 : 'bg-white border-gray-200 text-gray-600 hover:border-[#772237]'
               }`}
             >
-              ₹{p}
+              {settings.currencySymbol}{p.toFixed(2)}
             </button>
           ))}
         </div>

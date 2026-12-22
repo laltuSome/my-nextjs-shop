@@ -75,9 +75,13 @@ export interface Product {
   
   // --- অন্যান্য সাইজের প্রোডাক্টের লিঙ্ক রাখার জন্য ---
   variants?: {
-    size: string;
-    slug: string; // এখানে slug থাকবে কারণ ক্লিক করলে অন্য পেজে যাবে
-  }[];
+    id?: number
+    size: string
+    slug: string
+    regularPrice?: number
+    salePrice?: number | null
+    stock?: number
+  }[]
   
   size?: string
   material?: string
@@ -85,7 +89,14 @@ export interface Product {
   isNewArrival: boolean
   isCombo: boolean
   thakur_type?: string; 
-  rating?: number;       
+  rating?: number
+  stock?: number
+  seoTitle?: string
+  seoDescription?: string
+  canonicalUrl?: string
+  noindex?: boolean
+  updatedAt?: string
+  schemaJson?: unknown
   categories: { id: number; name: string; slug: string }[]
 }
 

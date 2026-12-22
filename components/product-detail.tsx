@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import type { Product } from "@/lib/types"
+import { useStoreSettings } from "@/components/store-settings-provider"
 
 // ভেরিয়েন্টের জন্য ইন্টারফেস (আলাদা প্রোডাক্টের জন্য)
 interface Variant {
@@ -22,13 +23,16 @@ interface ProductDetailProps {
 
 export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
   const [selectedImage, setSelectedImage] = useState(0)
-  const [showSizeGuide, setShowSizeGuide] = useState(false) // পপআপ স্টেট
+  const [showSizeGuide, setShowSizeGuide] = useState(false)
+  const settings = useStoreSettings()
+  const whatsappNumber = settings.whatsappNumber.replace(/\D/g, "")
+  const checkoutHref = `/checkout?productId=${encodeURIComponent(String(product.id))}`
 
   // ১. ইমেজ গ্যালারি সেটআপ
   const allImages = useMemo(() => {
     return [
-      { url: product.image, alt: product.title },
-      ...product.gallery
+      ...(product.image ? [{ url: product.image, alt: product.title }] : []),
+      ...product.gallery.filter((image) => Boolean(image.url)),
     ]
   }, [product])
 
@@ -43,10 +47,10 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
   // ৩. ডাইনামিক হোয়াটসঅ্যাপ লিঙ্ক
   const waLink = useMemo(() => {
     const message = encodeURIComponent(
-      `Namaskar! I want to order "${product.title}".\nSize: ${product.size || "N/A"}\nPrice: Rs ${currentSalePrice || currentPrice}\n\nPlease confirm availability.`
+      `Hello, I am interested in ${product.title}.\nSize: ${product.size || "N/A"}\nPrice: ${settings.currencySymbol}${currentSalePrice ?? currentPrice}`
     )
-    return `https://wa.me/918637824619?text=${message}`
-  }, [product, currentPrice, currentSalePrice])
+    return whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${message}` : checkoutHref
+  }, [product, currentPrice, currentSalePrice, whatsappNumber, checkoutHref])
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 relative">
@@ -66,15 +70,16 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
       <div className="flex flex-col gap-10 lg:flex-row">
         {/* Image Gallery */}
         <div className="flex-1">
-          <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-            <Image
-              src={allImages[selectedImage]?.url || product.image}
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-muted">
+            {allImages.length ? <Image
+              src={allImages[selectedImage]?.url || allImages[0].url}
               alt={allImages[selectedImage]?.alt || product.title}
               fill
               className="object-cover"
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
-            />
+              unoptimized
+            /> : <span className="text-sm text-muted-foreground">Image unavailable</span>}
             {hasDiscount && (
               <Badge className="absolute left-3 top-3 bg-destructive text-destructive-foreground">
                 -{discountPercent}% OFF
@@ -91,7 +96,7 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
                     i === selectedImage ? "border-primary" : "border-border"
                   }`}
                 >
-                  <Image src={img.url} alt={img.alt} fill className="object-cover" sizes="80px" />
+                  <Image src={img.url} alt={img.alt} fill unoptimized className="object-cover" sizes="80px" />
                 </button>
               ))}
             </div>
@@ -113,10 +118,10 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
           {/* Price Display */}
           <div className="flex items-baseline gap-3">
             <span className="text-3xl font-bold text-primary">
-              Rs {hasDiscount ? currentSalePrice : currentPrice}
+              {settings.currencySymbol}{Number(hasDiscount ? currentSalePrice : currentPrice).toFixed(2)}
             </span>
             {hasDiscount && (
-              <span className="text-xl text-muted-foreground line-through">Rs {currentPrice}</span>
+              <span className="text-xl text-muted-foreground line-through">{settings.currencySymbol}{Number(currentPrice).toFixed(2)}</span>
             )}
           </div>
 
@@ -128,12 +133,13 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
               <span className="text-sm font-bold text-foreground uppercase tracking-wider">Available Sizes:</span>
               
               {/* Size Guide Trigger */}
-              <button 
+              {product.size_guide && <button
+                type="button"
                 onClick={() => setShowSizeGuide(true)}
-                className="text-xs font-bold text-primary flex items-center gap-1 hover:underline"
+                className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"
               >
                 <Maximize2 className="h-3 w-3" /> Size Guide
-              </button>
+              </button>}
             </div>
 
             {variants.length > 1 ? (
@@ -175,12 +181,12 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
           <Separator />
 
           {/* WhatsApp Button */}
-          <a href={waLink} target="_blank" rel="noopener noreferrer">
-            <Button size="lg" className="w-full bg-[#25D366] text-[#fff] hover:bg-[#1da851] gap-2 text-lg py-7 rounded-xl shadow-lg shadow-green-200">
+          <Button asChild size="lg" className="w-full gap-2 rounded-xl py-7 text-lg">
+            <a href={waLink} target={whatsappNumber ? "_blank" : undefined} rel={whatsappNumber ? "noopener noreferrer" : undefined}>
               <Phone className="h-5 w-5" />
-              Book via WhatsApp
-            </Button>
-          </a>
+              {whatsappNumber ? "Book via WhatsApp" : "Order now"}
+            </a>
+          </Button>
 
           {/* Trust badges */}
           <div className="grid grid-cols-3 gap-3">
@@ -202,16 +208,15 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
 
           <div>
             <h2 className="mb-3 text-lg font-bold text-foreground">Description</h2>
-            <div
-              className="prose prose-sm text-muted-foreground leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: product.description }}
-            />
+            <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+              {product.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}
+            </p>
           </div>
         </div>
       </div>
 
       {/* --- Size Guide Popup Modal --- */}
-      {showSizeGuide && (
+      {showSizeGuide && product.size_guide && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="relative bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl scale-in-center animate-in zoom-in duration-300">
             {/* Close Button */}
@@ -226,9 +231,10 @@ export function ProductDetail({ product, variants = [] }: ProductDetailProps) {
             <div className="overflow-y-auto max-h-[90vh] p-2">
                <div className="relative w-full aspect-[3/4] md:aspect-square">
                 <Image 
-                  src={product.size_guide || "/images/default-size-guide.jpg"} 
+                  src={product.size_guide || ""} 
                   alt="Size Guide"
                   fill
+                  unoptimized
                   className="object-contain"
                 />
               </div>

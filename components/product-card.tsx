@@ -1,38 +1,40 @@
+"use client"
+
 import Image from "next/image"
 import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { MessageCircle, Eye } from "lucide-react"
 import type { Product } from "@/lib/types"
+import { useStoreSettings } from "@/components/store-settings-provider"
 
 interface ProductCardProps {
   product: Product
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const hasDiscount = product.salePrice && product.salePrice < product.price
+  const settings = useStoreSettings()
+  const whatsappNumber = settings.whatsappNumber.replace(/\D/g, "")
+  const hasDiscount = product.salePrice !== undefined && product.salePrice < product.price
   const discountPercent = hasDiscount
     ? Math.round(((product.price - product.salePrice!) / product.price) * 100)
     : 0
-
-  const getWhatsAppLink = (product: Product) => {
-    const message = encodeURIComponent(
-      `Namaskar! I want to order this product:\n\n*Product:* ${product.title}\n*Price:* Rs ${product.salePrice || product.price}`
-    );
-    return `https://wa.me/918637824619?text=${message}`;
-  };
+  const message = encodeURIComponent(`Hello, I am interested in ${product.title}.`)
+  const orderHref = whatsappNumber
+    ? `https://wa.me/${whatsappNumber}?text=${message}`
+    : `/checkout?productId=${encodeURIComponent(String(product.id))}`
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-[2rem] border border-gray-100 bg-card shadow-sm transition-all hover:shadow-xl p-4">
       {/* Image Area */}
-      <Link href={`/product/${product.slug}`} className="relative aspect-square overflow-hidden rounded-2xl mb-4 bg-gray-50">
-        <Image
+      <Link href={`/product/${product.slug}`} className="relative mb-4 flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-muted">
+        {product.image ? <Image
           src={product.image}
           alt={product.title}
           fill
           className="object-cover transition-transform duration-500 group-hover:scale-105"
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-        />
+          unoptimized
+        /> : <span className="text-sm text-muted-foreground">Image unavailable</span>}
         
         {/* Badges */}
         <div className="absolute left-2 top-2 flex flex-col gap-1">
@@ -65,40 +67,25 @@ export function ProductCard({ product }: ProductCardProps) {
         )}
 
         <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-[#772237]">
-                  ₹{product.salePrice || product.price}
+                <span className="text-3xl font-black text-primary">
+                  {settings.currencySymbol}{Number(product.salePrice ?? product.price).toFixed(2)}
                 </span>
-                {product.salePrice && (
-                  <span className="text-sm text-gray-400 line-through">₹{product.price}</span>
+                {hasDiscount && (
+                  <span className="text-sm text-muted-foreground line-through">{settings.currencySymbol}{Number(product.price).toFixed(2)}</span>
                 )}
               </div>
 
         {/* Action Buttons - 2 Button Row */}
-        <div className="grid grid-cols-2 gap-2 mt-auto">
-  {/* Details Button - Filled with Theme Color */}
-  <Link href={`/product/${product.slug}`} className="w-full">
-    <Button 
-      variant="default" 
-      className="w-full h-11 rounded-xl bg-[#772237] text-white font-bold text-sm border-none hover:bg-[#772237]"
-    >
-      Details
-    </Button>
-  </Link>
-  
-  {/* Order Button - Custom Orange Color (#ed701d) */}
-  <a 
-    href={getWhatsAppLink(product)}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="w-full"
-  >
-    <Button 
-      className="w-full h-11 rounded-xl bg-[#ed701d] text-white font-bold text-sm border-none hover:bg-[#ed701d] shadow-sm"
-    >
-      Order
-    </Button>
-  </a>
-</div>
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <Button asChild variant="outline" className="h-11 w-full rounded-xl font-semibold">
+            <Link href={`/product/${product.slug}`}>Details</Link>
+          </Button>
+          <Button asChild className="h-11 w-full rounded-xl font-semibold">
+            <a href={orderHref} target={whatsappNumber ? "_blank" : undefined} rel={whatsappNumber ? "noopener noreferrer" : undefined}>
+              {whatsappNumber ? "Order on WhatsApp" : "Order"}
+            </a>
+          </Button>
+        </div>
       </div>
     </div>
   )
