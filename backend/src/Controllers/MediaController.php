@@ -21,9 +21,6 @@ final class MediaController
     {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $user = Auth::requireRole(['owner', 'admin', 'editor', 'staff']);
-        if (in_array($method, ['POST', 'PATCH', 'DELETE'], true)) {
-            Auth::requireRole(['owner', 'admin', 'editor']);
-        }
         if ($method === 'GET' && $id && $action === 'file') $this->privateFile((int)$id);
         if ($method === 'GET' && !$id) {
             $query = 'SELECT id,file_name,file_path,thumbnail_path,mime_type,file_size,width,height,alt_text,title,description,is_public,created_at FROM media WHERE is_deleted=0';
