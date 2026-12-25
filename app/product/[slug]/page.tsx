@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { getProductBySlug, getProducts, getProductVariants } from "@/lib/wordpress"
+import { getProductBySlug, getProducts, getProductVariants } from "@/lib/store-api"
 import { ProductDetail } from "@/components/product-detail"
 import { ProductSection } from "@/components/product-section"
 import { WhatsAppFloat } from "@/components/whatsapp-float"

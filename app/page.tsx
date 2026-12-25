@@ -5,7 +5,7 @@ import { WhatsAppCTA } from "@/components/whatsapp-cta"
 import { ReviewVideoSection } from "@/components/ReviewVideoSection"
 import { PujaFardoCTA } from "@/components/PujaFardoCTA"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
-import { getProducts, getCategories } from "@/lib/wordpress"
+import { getProducts, getCategories } from "@/lib/store-api"
 import { ComboSection } from "@/components/ComboSection"
 
 export default async function HomePage() {

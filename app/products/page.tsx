@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { getProducts } from "@/lib/wordpress" 
+import { getProducts } from "@/lib/store-api"
 import { ProductCard } from "@/components/product-card"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
 import { ProductFilters } from "@/components/ProductFilters"
