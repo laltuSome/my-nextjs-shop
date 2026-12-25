@@ -9,16 +9,54 @@ This application is a separate PHP 8.2+ service for the existing Next.js storefr
 - HTTPS in production
 - Apache with `mod_rewrite` or an equivalent rewrite to `public/index.php`
 
-## Local setup
+## Local setup: Next.js + PHP MVC in separate folders
 
-1. Create a MySQL database and a restricted database user. Grant that user access only to the store database.
-2. Copy `.env.example` to `.env` in this directory and set `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, the production `APP_URL`, and the exact `FRONTEND_ORIGINS` allowed to call the API. Never commit `.env`.
-3. From the repository root, apply the numbered SQL migrations: `php backend/bin/migrate.php`.
-4. Create the first master administrator interactively: `php backend/bin/create-master-admin.php admin@example.com "Store Owner"`. The password is requested through standard input and must be at least 12 characters. No default/demo credentials are created.
-5. Point the PHP host's document root to `backend/public`. For a local development server: `php -S 127.0.0.1:8080 -t backend/public backend/public/index.php`.
-6. Set `NEXT_PUBLIC_API_BASE_URL` in the Next.js/Vercel project to the API origin plus path, for example `https://api.example.com/api/v1`, then redeploy the frontend.
+Keep the Next.js storefront and PHP API separate. In this repository, the Next.js app is at the repository root and the standalone PHP MVC app is in `backend/`. The PHP backend is not Laravel; use it directly with Laragon's PHP and MySQL.
 
-The preview workspace used for this change does not include PHP or MySQL, so the PHP service and migrations must be run in a PHP/MySQL host before real data can load. Do not point production settings at a local address.
+### 1. Create the database in Laragon
+
+Start MySQL in Laragon, open phpMyAdmin, and import `backend/database/rudranjali_store.sql`. The file creates the `rudranjali_store` database, all tables, and starter Puja catalog data. Alternatively, create an empty database and run the numbered migrations with `php backend/bin/migrate.php` from the repository root; do one setup method, not both.
+
+### 2. Put only the PHP folder under Laragon
+
+Copy this repository's `backend/` folder to a location such as `C:\laragon\www\rudranjali-api`. Keep the Next.js app in a separate folder (for example, `C:\projects\rudranjali-storefront`). Copy `backend/.env.example` to `backend/.env` and set the database credentials to match your Laragon MySQL setup. For local HTTP development use:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8080
+FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=rudranjali_store
+DB_USER=your_laragon_mysql_user
+DB_PASSWORD=your_laragon_mysql_password
+SESSION_SECURE=false
+```
+
+`SESSION_SECURE=false` is only for local HTTP. Use HTTPS and `SESSION_SECURE=true` in production. Never commit `.env` or use a privileged database account in production.
+
+### 3. Start the PHP API
+
+From Laragon Terminal, run the PHP built-in server (adjust the path if your Laragon installation differs):
+
+```bash
+php -S 127.0.0.1:8080 -t C:/laragon/www/rudranjali-api/public C:/laragon/www/rudranjali-api/public/index.php
+```
+
+Confirm the API responds at `http://127.0.0.1:8080/api/v1/health` with `{"status":"ok"}`. Create the first master admin from Laragon Terminal using `php C:/laragon/www/rudranjali-api/bin/create-master-admin.php admin@example.com "Store Owner"`; it prompts for a password of at least 12 characters. No default/demo admin is created.
+
+### 4. Point the separate Next.js app to PHP
+
+In the Next.js folder, create `.env.local` with:
+
+```dotenv
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080/api/v1
+```
+
+Install dependencies and run the Next.js dev server from that folder. Restart it after changing `.env.local`. The public catalog reads from the PHP API; the Puja Fardo booking flow saves to PHP before opening WhatsApp.
+
+The preview workspace used for this change does not include PHP or MySQL, so the API and migrations must be run in Laragon or another PHP/MySQL host before real data can load. Do not point production settings at a local address.
 
 ## API routes currently implemented
 
