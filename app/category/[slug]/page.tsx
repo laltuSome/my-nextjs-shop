@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
-import { getProducts, getCategories } from "@/lib/wordpress"
+import { getProducts, getCategories } from "@/lib/store-api"
 import { ProductCard } from "@/components/product-card"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
 
