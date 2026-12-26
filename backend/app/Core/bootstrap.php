@@ -26,7 +26,11 @@ if (is_readable($envFile)) {
     }
 }
 
-$isSecure = (getenv('SESSION_SECURE') ?: 'true') === 'true';
+$isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+    || (($_SERVER['SERVER_PORT'] ?? '') === '443')
+    || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+$sessionSecure = getenv('SESSION_SECURE');
+$isSecure = $isHttps && ($sessionSecure === false || $sessionSecure === 'true');
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 
@@ -50,11 +54,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit;
 }
 
-$isSecure = (getenv('SESSION_SECURE') ?: 'true') === 'true';
+$cookieBasePath = \App\Core\Response::basePath();
+$cookiePath = $cookieBasePath === '' ? '/' : $cookieBasePath . '/';
 session_name('rudranjali_admin');
 session_set_cookie_params([
     'lifetime' => 0,
-    'path' => '/',
+    'path' => $cookiePath,
     'secure' => $isSecure,
     'httponly' => true,
     'samesite' => $isSecure ? 'None' : 'Lax',
