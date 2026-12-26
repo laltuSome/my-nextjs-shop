@@ -12,7 +12,7 @@ This application is a separate PHP 8.2+ service for the existing Next.js storefr
 ## Local setup
 
 1. Create a MySQL database and a restricted database user. Grant that user access only to the store database.
-2. Copy `.env.example` to `.env` in this directory and set `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, the production `APP_URL`, and the exact `FRONTEND_ORIGINS` allowed to call the API. Never commit `.env`.
+2. Copy `.env.example` to `.env` in this directory and set `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `APP_URL`, and the exact `FRONTEND_ORIGINS` allowed to call the API. For local HTTP on Laragon, set `APP_ENV=local`, `APP_URL=http://127.0.0.1:8080`, and `SESSION_SECURE=false`; the session cookie will use `SameSite=Lax` so the browser retains the admin login. Never commit `.env`.
 3. From the repository root, apply the numbered SQL migrations: `php backend/bin/migrate.php`.
 4. Create the first master administrator interactively: `php backend/bin/create-master-admin.php admin@example.com "Store Owner"`. The password is requested through standard input and must be at least 12 characters. No default/demo credentials are created.
 5. Point the PHP host's document root to `backend/public`. For a local development server: `php -S 127.0.0.1:8080 -t backend/public backend/public/index.php`.
@@ -43,7 +43,7 @@ Public list APIs expose only active/published records. Admin mutations require a
 
 - Keep the PHP API on a PHP-capable host or API subdomain; Vercel's Next.js deployment does not execute this PHP application.
 - Configure the exact storefront origin in `FRONTEND_ORIGINS`; do not use `*` with credentialed admin sessions.
-- Use HTTPS and keep `SESSION_SECURE=true`. The admin cookie is HTTP-only and SameSite=None for a separately hosted frontend/API origin. Do not expose payment secrets to the browser.
+- Use HTTPS and keep `SESSION_SECURE=true` in production. The admin cookie is HTTP-only and uses SameSite=None for a separately hosted frontend/API origin; local HTTP uses SameSite=Lax. Do not expose payment secrets to the browser.
 - Use a least-privilege MySQL account, scheduled encrypted backups, and test database restore procedures.
 - Product descriptions are returned as escaped text with line breaks, not executable admin HTML.
 - UPI/manual payment records require explicit admin verification. PhonePe credentials and webhook verification are not implemented by this initial backend foundation; do not mark payment or fulfill orders from a browser redirect.

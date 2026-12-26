@@ -57,6 +57,6 @@ session_set_cookie_params([
     'path' => '/',
     'secure' => $isSecure,
     'httponly' => true,
-    'samesite' => 'None',
+    'samesite' => $isSecure ? 'None' : 'Lax',
 ]);
 session_start();
