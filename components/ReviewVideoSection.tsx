@@ -1,7 +1,14 @@
 "use client"
 
 import React, { useRef, useState, useEffect } from 'react';
-import { Instagram, Facebook, Globe, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Instagram, Facebook, Globe, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel"
 
 // VideoCard Component
 const VideoCard = ({ 
@@ -106,29 +113,38 @@ export const ReviewVideoSection = () => {
   ];
 
   return (
-    <section className="w-full py-16 bg-[#fff]">
+    <section className="w-full bg-[#fff] py-10 md:py-16">
       <div className="max-w-6xl mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="font-serif text-3xl md:text-4xl font-black text-[#772237] uppercase">Grahokder Motamot</h2>
-          <div className="mx-auto mt-2 h-1 w-12 bg-[#ed701d]"></div>
-        </div>
+        <Carousel opts={{ align: "start" }} className="mb-16 px-1">
+          <div className="relative mb-8 text-center">
+            <h2 className="font-serif text-3xl font-black uppercase text-[#772237] md:text-4xl">Grahokder Motamot</h2>
+            <div className="mx-auto mt-2 h-1 w-12 bg-[#ed701d]"></div>
+            {reviews.length > 1 && (
+              <div className="mt-4 flex justify-center gap-2 md:hidden">
+                <CarouselPrevious aria-label="Previous customer reviews" className="static h-10 w-10 translate-y-0 border-gray-200 bg-white text-[#772237] shadow-sm disabled:opacity-40" />
+                <CarouselNext aria-label="Next customer reviews" className="static h-10 w-10 translate-y-0 border-gray-200 bg-white text-[#772237] shadow-sm disabled:opacity-40" />
+              </div>
+            )}
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 mb-16">
-          {reviews.map((video) => (
-            <VideoCard 
-              key={video.id} 
-              src={video.src} 
-              isActive={activeVideoId === video.id}
-              onPlay={() => {
-                if (activeVideoId === video.id) {
-                  setActiveVideoId(null); // আবার ক্লিক করলে পজ হবে
-                } else {
-                  setActiveVideoId(video.id); // নতুন ভিডিও চালালে অন্য সব বন্ধ হবে
-                }
-              }}
-            />
-          ))}
-        </div>
+          <CarouselContent>
+            {reviews.map((video) => (
+              <CarouselItem key={video.id} className="basis-[84%] sm:basis-1/2 md:basis-1/3">
+                <VideoCard
+                  src={video.src}
+                  isActive={activeVideoId === video.id}
+                  onPlay={() => {
+                    if (activeVideoId === video.id) {
+                      setActiveVideoId(null);
+                    } else {
+                      setActiveVideoId(video.id);
+                    }
+                  }}
+                />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+        </Carousel>
 
         {/* Social Links (Same as before) */}
         <div className="flex flex-wrap justify-center gap-6 py-8 border-t border-gray-100">

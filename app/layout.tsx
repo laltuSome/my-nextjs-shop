@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next"
+import type { CSSProperties } from "react"
 import { Noto_Sans, Noto_Serif_Devanagari } from "next/font/google"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
+import { OfferPopup } from "@/components/offer-popup"
+import { getAppearanceSettings, getNavigationMenu, getOfferPopupSettings } from "@/lib/store-api"
 import "./globals.css"
 
 const notoSans = Noto_Sans({ subsets: ["latin", "devanagari"], variable: "--font-noto-sans" })
@@ -71,17 +74,64 @@ export const viewport: Viewport = {
   initialScale: 1,
 }
 
-export default function RootLayout({
+function hexToHsl(hex: string): string {
+  const value = hex.slice(1)
+  const r = Number.parseInt(value.slice(0, 2), 16) / 255
+  const g = Number.parseInt(value.slice(2, 4), 16) / 255
+  const b = Number.parseInt(value.slice(4, 6), 16) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const lightness = (max + min) / 2
+  let hue = 0
+  let saturation = 0
+  if (max !== min) {
+    const delta = max - min
+    saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min)
+    if (max === r) hue = (g - b) / delta + (g < b ? 6 : 0)
+    else if (max === g) hue = (b - r) / delta + 2
+    else hue = (r - g) / delta + 4
+    hue /= 6
+  }
+  return `${Math.round(hue * 360)} ${Math.round(saturation * 100)}% ${Math.round(lightness * 100)}%`
+}
+
+function foregroundToken(hex: string): string {
+  const value = hex.slice(1)
+  const channels = [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16) / 255)
+  const brightness = (channels[0] * 299 + channels[1] * 587 + channels[2] * 114) / 1000
+  return brightness > 0.58 ? "0 0% 10%" : "0 0% 100%"
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const [appearance, navigation, offerPopup] = await Promise.all([
+    getAppearanceSettings(),
+    getNavigationMenu(),
+    getOfferPopupSettings(),
+  ])
+  const themeStyle = {
+    ...(appearance?.primary ? {
+      "--primary": hexToHsl(appearance.primary),
+      "--ring": hexToHsl(appearance.primary),
+      "--primary-foreground": foregroundToken(appearance.primary),
+    } : {}),
+    ...(appearance?.accent ? {
+      "--accent": hexToHsl(appearance.accent),
+      "--accent-foreground": foregroundToken(appearance.accent),
+    } : {}),
+    ...(appearance?.background ? { "--background": hexToHsl(appearance.background) } : {}),
+    ...(appearance?.foreground ? { "--foreground": hexToHsl(appearance.foreground) } : {}),
+  } as CSSProperties
   return (
     <html lang="en" className={`${notoSans.variable} ${notoSerif.variable}`}>
-      <body className="font-sans antialiased min-h-screen flex flex-col">
-        <SiteHeader />
+      <body style={themeStyle} className="font-sans antialiased min-h-screen flex flex-col">
+        <SiteHeader items={navigation} />
         <main className="flex-grow">{children}</main>
         <SiteFooter />
+        <OfferPopup settings={offerPopup} />
       </body>
     </html>
   )

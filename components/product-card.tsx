@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { MessageCircle, Eye } from "lucide-react"
 import type { Product } from "@/lib/types"
+import { shouldUnoptimizeImage } from "@/lib/image-utils"
+import { ProductRating } from "@/components/product-rating"
 
 interface ProductCardProps {
   product: Product
@@ -23,13 +25,14 @@ export function ProductCard({ product }: ProductCardProps) {
   };
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-[2rem] border border-gray-100 bg-card shadow-sm transition-all hover:shadow-xl p-4">
+    <div className="group flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-card p-3 shadow-sm transition-all hover:shadow-xl sm:rounded-[2rem] sm:p-4">
       {/* Image Area */}
-      <Link href={`/product/${product.slug}`} className="relative aspect-square overflow-hidden rounded-2xl mb-4 bg-gray-50">
+      <Link href={`/product/${product.slug}`} className="relative mb-3 aspect-square overflow-hidden rounded-xl bg-gray-50 sm:mb-4 sm:rounded-2xl">
         <Image
           src={product.image}
           alt={product.title}
           fill
+          unoptimized={shouldUnoptimizeImage(product.image)}
           className="object-cover transition-transform duration-500 group-hover:scale-105"
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
@@ -55,21 +58,23 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Content Area */}
       <div className="flex flex-1 flex-col gap-2">
         <Link href={`/product/${product.slug}`}>
-          <h3 className="text-xl font-bold text-gray-800 line-clamp-1 group-hover:text-[#772237] transition-colors leading-tight">
+          <h3 className="line-clamp-2 text-sm font-bold leading-tight text-gray-800 transition-colors group-hover:text-[#772237] sm:text-base">
             {product.title}
           </h3>
         </Link>
+
+        <ProductRating rating={product.rating} reviewCount={product.reviewCount} compact />
         
         {product.size && (
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Size: {product.size}</p>
         )}
 
         <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-[#772237]">
+                <span className="text-xl font-black text-[#772237] sm:text-2xl">
                   ₹{product.salePrice || product.price}
                 </span>
                 {product.salePrice && (
-                  <span className="text-sm text-gray-400 line-through">₹{product.price}</span>
+                  <span className="text-xs text-gray-400 line-through sm:text-sm">₹{product.price}</span>
                 )}
               </div>
 

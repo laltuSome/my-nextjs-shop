@@ -1,155 +1,174 @@
-"use client";
+"use client"
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Star } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { ChevronDown, Filter, Search, Star, X } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import type { Product } from "@/lib/types"
 
-export function ProductFilters() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
-  const [searchTerm, setSearchTerm] = useState(searchParams.get("q") || "");
+const filterKeys = ["q", "material", "thakur", "price", "rating"]
 
-  const updateFilter = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
-    else params.delete(key);
-    
-    startTransition(() => {
-      router.push(`/products?${params.toString()}`, { scroll: false });
-    });
-  };
+export function ProductFilters({ products }: { products: Product[] }) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const queryString = searchParams.toString()
+  const currentSearch = searchParams.get("q") || ""
+  const [searchTerm, setSearchTerm] = useState(currentSearch)
+  const [isOpen, setIsOpen] = useState(false)
+  const [isPending, startTransition] = useTransition()
+
+  const materials = useMemo(
+    () => [...new Set(products.map((product) => product.material?.trim()).filter((value): value is string => Boolean(value)))].sort(),
+    [products],
+  )
+  const thakurs = useMemo(
+    () => [...new Set(products.map((product) => product.thakur_type?.trim()).filter((value): value is string => Boolean(value)))].sort(),
+    [products],
+  )
+  const prices = useMemo(
+    () => [...new Set(products.map((product) => product.salePrice || product.price).filter((value) => Number.isFinite(value) && value > 0))].sort((a, b) => a - b),
+    [products],
+  )
+
+  const updateFilter = useCallback((key: string, value: string) => {
+    const params = new URLSearchParams(queryString)
+    if (value) params.set(key, value)
+    else params.delete(key)
+    const query = params.toString()
+    startTransition(() => router.push(query ? `${pathname}?${query}` : pathname, { scroll: false }))
+  }, [pathname, queryString, router])
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      if (searchTerm !== (searchParams.get("q") || "")) {
-        updateFilter("q", searchTerm);
-      }
-    }, 500);
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm]);
+    setSearchTerm(currentSearch)
+  }, [currentSearch])
 
-// Updated Lists for Frontend Filters
-  const thakurs = [
-    'Gopal', 
-    'Radha Ghera', 
-    'Laxmi Sari', 
-    'Laxmi Ghera', 
-    'Ganesh Dhuti', 
-    'Radha Krishna Set', 
-    'Nitai Gaur Set', 
-    'Jagannath Vastra',
-    'Hair / Chul',      // Notun Add
-    'Jewelry / Shringar' // Notun Add
-  ];
+  useEffect(() => {
+    if (searchTerm.trim() === currentSearch) return
+    const timer = setTimeout(() => updateFilter("q", searchTerm.trim()), 350)
+    return () => clearTimeout(timer)
+  }, [currentSearch, searchTerm, updateFilter])
 
-  const materials = [
-    'Cotton', 
-    'Silk', 
-    'Khadi', 
-    'Net', 
-    'Velvet', 
-    'Satin', 
-    'Banarasi', 
-    'Wool',
-    'Metal / Stone'     // Jewelry-r jonno material
-  ];
+  const activeCount = filterKeys.filter((key) => searchParams.has(key)).length
+  const clearFilters = () => {
+    const params = new URLSearchParams(queryString)
+    filterKeys.forEach((key) => params.delete(key))
+    const query = params.toString()
+    startTransition(() => router.push(query ? `${pathname}?${query}` : pathname, { scroll: false }))
+    setSearchTerm("")
+  }
 
-  const prices = ['50', '100', '150', '200', '300', '500', '1000'];
+  const selected = (key: string) => searchParams.get(key) || ""
+  const optionClass = (active: boolean) => `flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
+    active
+      ? "border-[#772237] bg-[#772237]/5 font-semibold text-[#772237]"
+      : "border-gray-100 bg-white text-gray-600 hover:border-[#772237]/40 hover:text-[#772237]"
+  }`
 
   return (
-    <div className={`space-y-8 ${isPending ? 'opacity-50' : 'opacity-100'} transition-opacity`}>
-      {/* 1. Search Bar */}
-      <div className="space-y-2">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Search Products</h4>
-        <div className="relative">
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Type to find..."
-            className="pl-9 py-5 rounded-xl border-gray-200 text-sm"
-          />
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-        </div>
-      </div>
+    <div className={`transition-opacity ${isPending ? "opacity-60" : "opacity-100"}`}>
+      <button
+        type="button"
+        className="flex w-full items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3 font-semibold text-[#772237] shadow-sm md:hidden"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <span className="flex items-center gap-2">
+          <Filter className="h-4 w-4" />
+          Filters
+          {activeCount > 0 && <span className="rounded-full bg-[#772237] px-2 py-0.5 text-xs text-white">{activeCount}</span>}
+        </span>
+        <ChevronDown className={`h-5 w-5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      </button>
 
-      {/* 2. Dress Type Filter */}
-      <div className="space-y-3">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Thakur Dress</h4>
-        <div className="flex flex-col gap-2">
-          {thakurs.map((t) => (
-            <label key={t} className="flex items-center gap-2 cursor-pointer group">
-              <input
-                type="checkbox"
-                checked={searchParams.get("thakur") === t.toLowerCase()}
-                onChange={(e) => updateFilter("thakur", e.target.checked ? t.toLowerCase() : "")}
-                className="w-4 h-4 rounded border-gray-300 text-[#772237] focus:ring-[#772237]"
-              />
-              <span className="text-sm text-gray-600 group-hover:text-[#772237] transition-colors">{t}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+      <div className={`${isOpen ? "mt-3 block" : "hidden"} space-y-4 md:mt-0 md:block`}>
+        <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Search products</h2>
+          <div className="relative">
+            <Input
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search the collection"
+              className="rounded-xl border-gray-200 py-5 pl-10"
+              aria-label="Search products"
+            />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          </div>
+        </section>
 
-      {/* 3. Price Filter Buttons */}
-      <div className="space-y-3">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Price (Fixed)</h4>
-        <div className="grid grid-cols-2 gap-2">
-          {prices.map((p) => (
-            <button
-              key={p}
-              onClick={() => updateFilter("price", searchParams.get("price") === p ? "" : p)}
-              className={`py-2 px-1 text-xs font-bold rounded-lg border transition-all ${
-                searchParams.get("price") === p 
-                ? 'bg-[#772237] border-[#772237] text-white shadow-md' 
-                : 'bg-white border-gray-200 text-gray-600 hover:border-[#772237]'
-              }`}
-            >
-              ₹{p}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 4. Material Filter */}
-      <div className="space-y-3">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Material</h4>
-        <div className="flex flex-col gap-2">
-          {materials.map((m) => (
-            <label key={m} className="flex items-center gap-2 cursor-pointer group">
-              <input
-                type="checkbox"
-                checked={searchParams.get("material") === m.toLowerCase()}
-                onChange={(e) => updateFilter("material", e.target.checked ? m.toLowerCase() : "")}
-                className="w-4 h-4 rounded border-gray-300 text-[#772237] focus:ring-[#772237]"
-              />
-              <span className="text-sm text-gray-600 group-hover:text-[#772237] transition-colors">{m}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* 5. Rating Filter */}
-      <div className="space-y-3">
-        <h4 className="font-bold text-gray-800 uppercase text-[10px] tracking-tighter">Ratings</h4>
-        {[5, 4, 3].map((star) => (
-          <button
-            key={star}
-            onClick={() => updateFilter("rating", searchParams.get("rating") === star.toString() ? "" : star.toString())}
-            className={`flex items-center gap-2 w-full text-sm transition-colors ${
-              searchParams.get("rating") === star.toString() ? 'text-[#772237] font-bold' : 'text-gray-500 hover:text-[#772237]'
-            }`}
-          >
-            <div className="flex">
-              {Array(5).fill(0).map((_, i) => (
-                <Star key={i} className={`w-3 h-3 ${i < star ? 'fill-[#ed701d] text-[#ed701d]' : 'fill-gray-200 text-gray-200'}`} />
+        {thakurs.length > 0 && (
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Dress for</h2>
+            <div className="flex flex-wrap gap-2">
+              {thakurs.map((thakur) => (
+                <button key={thakur} type="button" className={optionClass(selected("thakur") === thakur.toLowerCase())}
+                  onClick={() => updateFilter("thakur", selected("thakur") === thakur.toLowerCase() ? "" : thakur.toLowerCase())}>
+                  {thakur}
+                </button>
               ))}
             </div>
-            <span className="text-[10px]">{star}+ Stars</span>
+          </section>
+        )}
+
+        {prices.length > 0 && (
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Price</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {prices.map((price) => {
+                const value = String(price)
+                return (
+                  <button key={value} type="button" className={optionClass(selected("price") === value)}
+                    onClick={() => updateFilter("price", selected("price") === value ? "" : value)}>
+                    ₹{price.toLocaleString("en-IN")}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {materials.length > 0 && (
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Material</h2>
+            <div className="flex flex-wrap gap-2">
+              {materials.map((material) => (
+                <button key={material} type="button" className={optionClass(selected("material") === material.toLowerCase())}
+                  onClick={() => updateFilter("material", selected("material") === material.toLowerCase() ? "" : material.toLowerCase())}>
+                  {material}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Customer rating</h2>
+          <div className="space-y-2">
+            {[5, 4, 3].map((rating) => (
+              <button key={rating} type="button"
+                onClick={() => updateFilter("rating", selected("rating") === String(rating) ? "" : String(rating))}
+                className={`flex w-full items-center justify-between rounded-xl px-2 py-2 text-sm transition-colors ${
+                  selected("rating") === String(rating) ? "bg-[#772237]/5 font-semibold text-[#772237]" : "text-gray-600 hover:bg-gray-50"
+                }`}>
+                <span className="flex items-center gap-2">
+                  <span className="flex">
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <Star key={index} className={`h-3.5 w-3.5 ${index < rating ? "fill-[#ed701d] text-[#ed701d]" : "fill-gray-200 text-gray-200"}`} />
+                    ))}
+                  </span>
+                  {rating}+ stars
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {activeCount > 0 && (
+          <button type="button" onClick={clearFilters} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold text-[#772237] hover:bg-[#772237]/5">
+            <X className="h-4 w-4" /> Clear filters
           </button>
-        ))}
+        )}
       </div>
     </div>
-  );
+  )
 }

@@ -3,22 +3,37 @@
 import Link from "next/link"
 import Image from "next/image";
 import { useState } from "react"
-import { Menu, X, Search, Phone } from "lucide-react"
+import { Menu, X, Search, Phone, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { siteConfig } from "@/lib/config"
+import type { NavigationItem } from "@/lib/store-api"
 
-const navLinks = [
-  { href: "/", label: "HOME" },
-  { href: "/products", label: "All PRODUCTS" },
-  { href: "/category/dresses", label: "DRESSES" },
-  { href: "/category/accessories", label: "ACCESSORIES" },
-  { href: "/category/singhasan", label: "SINGASAN" },
-  { href: "/category/festival", label: "FESTIVAL SPECIAL" },
-  { href: "/puja-fardo", label: "PUJA FARDO" },
+const fallbackLinks: NavigationItem[] = [
+  { id: -1, url: "/", label: "HOME", sortOrder: 0, children: [] },
+  { id: -2, url: "/products", label: "All PRODUCTS", sortOrder: 1, children: [] },
+  { id: -3, url: "/puja-fardo", label: "PUJA FARDO", sortOrder: 2, children: [] },
 ]
 
-export function SiteHeader() {
+function NavigationLink({
+  item,
+  className,
+  onClick,
+}: {
+  item: NavigationItem
+  className: string
+  onClick?: () => void
+}) {
+  if (/^https?:\/\//i.test(item.url)) {
+    return <a href={item.url} target="_blank" rel="noopener noreferrer" className={className} onClick={onClick}>{item.label}</a>
+  }
+  return <Link href={item.url} className={className} onClick={onClick}>{item.label}</Link>
+}
+
+export function SiteHeader({ items }: { items: NavigationItem[] | null }) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [expandedMobileItem, setExpandedMobileItem] = useState<number | null>(null)
+  const [expandedDesktopItem, setExpandedDesktopItem] = useState<number | null>(null)
+  const navLinks = items ?? fallbackLinks
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -57,15 +72,58 @@ export function SiteHeader() {
 
         {/* Desktop nav */}
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-primary"
-            >
-              {link.label}
-            </Link>
-          ))}
+          <ul className="flex list-none items-center gap-1 p-0">
+            {navLinks.map((item) => {
+              const children = item.children ?? []
+              const isExpanded = expandedDesktopItem === item.id
+              return (
+                <li
+                  key={item.id}
+                  className="relative"
+                  onMouseEnter={() => children.length > 0 && setExpandedDesktopItem(item.id)}
+                  onMouseLeave={() => setExpandedDesktopItem(null)}
+                  onFocus={() => children.length > 0 && setExpandedDesktopItem(item.id)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setExpandedDesktopItem(null)
+                    }
+                  }}
+                >
+                  <div className="flex items-center">
+                    <NavigationLink
+                      item={item}
+                      className="rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-primary"
+                    />
+                    {children.length > 0 && (
+                      <button
+                        type="button"
+                        aria-label={`Show ${item.label} submenu`}
+                        aria-haspopup="true"
+                        aria-expanded={isExpanded}
+                        className="rounded-md p-2 text-foreground hover:bg-muted hover:text-primary"
+                        onClick={() => setExpandedDesktopItem(item.id)}
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  {children.length > 0 && isExpanded && (
+                    <ul className="absolute left-0 top-full z-50 min-w-48 list-none rounded-md border border-border bg-background p-1 shadow-lg">
+                      {children.map((child) => (
+                        <li key={child.id}>
+                          <NavigationLink
+                            item={child}
+                            className="block rounded px-3 py-2 text-sm text-foreground hover:bg-muted hover:text-primary"
+                            onClick={() => setExpandedDesktopItem(null)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -100,17 +158,48 @@ export function SiteHeader() {
       {/* Mobile nav */}
       {mobileOpen && (
         <nav className="border-t border-border bg-background px-4 py-4 lg:hidden" aria-label="Mobile navigation">
-          <div className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted hover:text-primary"
-                onClick={() => setMobileOpen(false)}
-              >
-                {link.label}
-              </Link>
-            ))}
+          <ul className="flex list-none flex-col gap-1 p-0">
+            {navLinks.map((item) => {
+              const children = item.children ?? []
+              const isExpanded = expandedMobileItem === item.id
+              return (
+                <li key={item.id}>
+                  <div className="flex items-center">
+                    <NavigationLink
+                      item={item}
+                      className="flex-1 rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted hover:text-primary"
+                      onClick={() => setMobileOpen(false)}
+                    />
+                    {children.length > 0 && (
+                      <button
+                        type="button"
+                        aria-label={`Toggle ${item.label} submenu`}
+                        aria-expanded={isExpanded}
+                        className="rounded-md p-2 text-foreground hover:bg-muted"
+                        onClick={() => setExpandedMobileItem(isExpanded ? null : item.id)}
+                      >
+                        <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                      </button>
+                    )}
+                  </div>
+                  {children.length > 0 && isExpanded && (
+                    <ul className="ml-4 list-none border-l border-border py-1 pl-3">
+                      {children.map((child) => (
+                        <li key={child.id}>
+                          <NavigationLink
+                            item={child}
+                            className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted hover:text-primary"
+                            onClick={() => setMobileOpen(false)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="mt-2">
             <a
               href={`https://wa.me/${siteConfig.whatsapp}`}
               target="_blank"

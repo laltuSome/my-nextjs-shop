@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { getProductBySlug, getProducts, getProductVariants } from "@/lib/wordpress"
+import { getProductBySlug, getProducts, getProductPaymentSettings } from "@/lib/store-api"
 import { ProductDetail } from "@/components/product-detail"
 import { ProductSection } from "@/components/product-section"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
@@ -9,6 +9,7 @@ export const revalidate = 10;
 
 interface Props {
   params: Promise<{ slug: string }>
+  searchParams: Promise<{ variation?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -16,33 +17,36 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProductBySlug(slug)
   if (!product) return { title: "Product Not Found" }
   return {
-    title: product.title,
-    description: product.excerpt,
+    title: product.seoTitle || product.title,
+    description: product.metaDescription || product.excerpt,
+    alternates: product.canonicalUrl ? { canonical: product.canonicalUrl } : undefined,
+    robots: product.noindex ? { index: false, follow: false } : undefined,
   }
 }
 
-export default async function ProductPage({ params }: Props) {
-  const { slug } = await params
+export default async function ProductPage({ params, searchParams }: Props) {
+  const [{ slug }, query] = await Promise.all([params, searchParams])
+  const requestedVariationId = Number(query.variation)
   
   // ১. মেইন প্রোডাক্ট ডাটা আনা
   const product = await getProductBySlug(slug)
   if (!product) notFound()
 
-  // ২. একই নামের অন্য সাইজের প্রোডাক্টগুলো খুঁজে বের করা
-  const variants = await getProductVariants(product)
-
-  // ৩. রিলেটেড প্রোডাক্ট লজিক
-  const { products: related } = await getProducts()
+  const [paymentSettings, { products: related }] = await Promise.all([
+    getProductPaymentSettings(),
+    getProducts(),
+  ])
   const relatedProducts = related
     .filter((p) => p.id !== product.id)
     .slice(0, 4)
 
   return (
     <main className="min-h-screen bg-gray-50/30">
-      {/* আমরা 'variants' প্রপস হিসেবে পাঠিয়ে দিচ্ছি, 
-          যাতে ProductDetail ফাইলে বাটনগুলো দেখা যায় 
-      */}
-      <ProductDetail product={product} variants={variants} />
+      <ProductDetail
+        product={product}
+        paymentSettings={paymentSettings}
+        initialVariationId={Number.isSafeInteger(requestedVariationId) && requestedVariationId > 0 ? requestedVariationId : undefined}
+      />
       
       {relatedProducts.length > 0 && (
         <ProductSection

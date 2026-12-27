@@ -2,7 +2,15 @@ import { MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { siteConfig } from "@/lib/config"
 
-export function WhatsAppCTA() {
+export function WhatsAppCTA({
+  title = "Order via WhatsApp",
+  description = "আপনার পছন্দের ডিজাইনটি খুঁজে পাচ্ছেন না? সরাসরি হোয়াটসঅ্যাপে মেসেজ দিন, আমরা সাহায্য করব।",
+  buttonLabel = "Start Chatting",
+}: {
+  title?: string
+  description?: string
+  buttonLabel?: string
+}) {
   return (
     <section className="relative overflow-hidden bg-[#772237] py-16"> 
       {/* Background Decor Elements - Full Width-এ সুন্দর দেখাবে */}
@@ -15,11 +23,11 @@ export function WhatsAppCTA() {
         <div className="flex flex-col items-center gap-4">
           
           <h2 className="font-serif text-3xl font-black text-white md:text-4xl uppercase tracking-tighter">
-            Order via WhatsApp
+            {title}
           </h2>
           
           <p className="max-w-xl text-white/80 text-base md:text-lg leading-relaxed">
-            আপনার পছন্দের ডিজাইনটি খুঁজে পাচ্ছেন না? সরাসরি হোয়াটসঅ্যাপে মেসেজ দিন, আমরা সাহায্য করব।
+            {description}
           </p>
 
           <a
@@ -32,7 +40,7 @@ export function WhatsAppCTA() {
               className="bg-[#ed701d] text-white hover:bg-[#d66318] gap-3 rounded-full px-10 py-7 text-lg font-bold transition-all hover:scale-105 shadow-xl border-b-4 border-[#b55210] active:border-b-0"
             >
               <MessageSquare className="h-6 w-6" />
-              Start Chatting
+              {buttonLabel}
             </Button>
           </a>
 

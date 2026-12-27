@@ -6,35 +6,34 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Phone } from "lucide-react"
 import { siteConfig } from "@/lib/config"
+import type { HomepageSettings } from "@/lib/store-api"
+import { shouldUnoptimizeImage } from "@/lib/image-utils"
 
-const sliderImages = [
-  "/images/banner1.jpg",
-  "/images/banner2.jpg",
-  "/images/banner3.jpg",
-]
-
-// Animated God names list
-const godNames = ["Laddu Gopal", "Radha Rani", "Kanha Ji", "Gopal Ji"];
-
-export function HeroSection() {
+export function HeroSection({ settings }: { settings: HomepageSettings }) {
+  const sliderImages = [settings.heroSlide1, settings.heroSlide2, settings.heroSlide3]
+  const godNames = settings.heroNames.split(",").map((name) => name.trim()).filter(Boolean)
+  const animatedNames = godNames.length > 0 ? godNames : ["Laddu Gopal", "Radha Rani", "Kanha Ji", "Gopal Ji"]
   const [currentSlide, setCurrentSlide] = useState(0)
   const [nameIndex, setNameIndex] = useState(0)
 
-  // Slider Logic
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev === sliderImages.length - 1 ? 0 : prev + 1))
     }, 4000)
     return () => clearInterval(timer)
-  }, [])
+  }, [sliderImages.length])
 
-  // Dynamic Name Logic
   useEffect(() => {
     const nameTimer = setInterval(() => {
-      setNameIndex((prev) => (prev === godNames.length - 1 ? 0 : prev + 1))
-    }, 3000) // Protite 3 second por por nam change hobe
+      setNameIndex((prev) => (prev >= animatedNames.length - 1 ? 0 : prev + 1))
+    }, 3000)
     return () => clearInterval(nameTimer)
-  }, [])
+  }, [animatedNames.length])
+
+  useEffect(() => {
+    setCurrentSlide(0)
+    setNameIndex(0)
+  }, [settings.heroSlide1, settings.heroSlide2, settings.heroSlide3, settings.heroNames])
 
   return (
 
@@ -59,20 +58,17 @@ export function HeroSection() {
           />
           {/* Font Size: lg:text-8xl theke lg:text-7xl kora hoyeche jate khub boro na lage */}
        <h1 className="text-balance font-serif text-6xl font-extrabold leading-[1.2] text-[#1a1a1a] md:text-5xl lg:text-7xl tracking-tight">
-            Beautiful Dresses <br /> 
-            <span className="text-[#4a4a4a] font-light">for Your</span>{" "}
+            {settings.heroHeading} <br />
+            <span className="text-[#4a4a4a] font-light">{settings.heroSubheading}</span>{" "}
         
             {/* Dynamic Text: lg:text-7xl theke lg:text-6xl kora hoyeche */}
           <span className="text-primary inline-block text-4xl md:text-5xl lg:text-6xl animate-in fade-in slide-in-from-bottom-3 duration-1000">
-  {godNames[nameIndex]}
+  {animatedNames[nameIndex]}
 </span>
           </h1>
           
          <p className="max-w-xl text-pretty leading-[1.6] text-[#333333] text-base md:text-lg font-medium opacity-95 mb-4">
-    Explore our diverse range of <span className="text-primary font-bold">Sarees, Ghagras, Jewelry, Mukuts, and Singhasans</span> for every deity. 
-    We offer both <span className="font-bold border-b-2 border-primary/30">Online and Offline</span> shopping experiences. 
-    You are most welcome to visit our physical store to feel the quality yourself. 
-    Find our exact location on Google Maps or contact us directly via phone for any assistance.
+    {settings.heroDescription}
   </p>
 
           <div className="flex flex-wrap items-center gap-4 mt-2">
@@ -101,7 +97,15 @@ export function HeroSection() {
                   index === currentSlide ? "opacity-100" : "opacity-0"
                 }`}
               >
-                <Image src={img} alt="Slider" fill className="object-cover scale-105" priority={index === 0} />
+                <Image
+                  src={img || "/images/banner1.jpg"}
+                  alt="Homepage banner"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  priority={index === 0}
+                  unoptimized={shouldUnoptimizeImage(img)}
+                  className="scale-105 object-cover"
+                />
               </div>
             ))}
           </div>
@@ -111,7 +115,7 @@ export function HeroSection() {
     Starting from
   </p>
   <div className="flex items-baseline gap-1">
-    <span className="text-4xl font-black text-[#1a1a1a]">₹50</span>
+    <span className="text-4xl font-black text-[#1a1a1a]">₹{settings.heroStartingPrice}</span>
     <span className="text-xs font-medium text-[#999999]">/-</span>
   </div>
 </div>

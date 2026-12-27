@@ -1,14 +1,22 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 import { Sparkles, MessageCircle } from 'lucide-react';
 import { Product } from '@/lib/types'; 
+import { shouldUnoptimizeImage } from '@/lib/image-utils'
 
 interface ComboSectionProps {
   products: Product[];
+  title?: string;
+  subtitle?: string;
 }
 
-export const ComboSection = ({ products }: ComboSectionProps) => {
+export const ComboSection = ({
+  products,
+  title = "Gopal Ji Special Combos",
+  subtitle = "Full Shringar Set: Dress, Jewelry, Pagri & More",
+}: ComboSectionProps) => {
   if (!products || products.length === 0) return null;
 
   const getWhatsAppLink = (product: Product) => {
@@ -36,11 +44,11 @@ export const ComboSection = ({ products }: ComboSectionProps) => {
           <div className="flex justify-center items-center gap-2 mb-2">
             <Sparkles className="text-orange-500 w-5 h-5 animate-pulse" />
             <h2 className="text-3xl md:text-4xl font-serif font-black text-[#772237]">
-              Gopal Ji Special Combos
+              {title}
             </h2>
             <Sparkles className="text-orange-500 w-5 h-5 animate-pulse" />
           </div>
-          <p className="text-gray-600 font-medium ">Full Shringar Set: Dress, Jewelry, Pagri & More</p>
+          <p className="text-gray-600 font-medium ">{subtitle}</p>
        
         </div>
 
@@ -51,10 +59,13 @@ export const ComboSection = ({ products }: ComboSectionProps) => {
               
               {/* Image Container */}
               <div className="relative aspect-square overflow-hidden rounded-[1.5rem] bg-gray-50">
-                <img 
+                <Image
                   src={product.image || '/placeholder.webp'} 
                   alt={product.title}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  unoptimized={shouldUnoptimizeImage(product.image)}
+                  className="object-cover group-hover:scale-110 transition-transform duration-700"
                 />
                 <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full shadow-sm">
                   <span className="text-[10px] font-bold text-orange-600 uppercase tracking-wider">Bundle Deal</span>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { getProducts } from "@/lib/wordpress"
+import { getProducts } from "@/lib/store-api"
 import { ProductCard } from "@/components/product-card"
 import { SearchForm } from "@/components/search-form"
 import { WhatsAppFloat } from "@/components/whatsapp-float"
