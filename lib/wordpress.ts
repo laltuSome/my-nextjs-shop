@@ -1,6 +1,7 @@
 import type { Product, Category, WPProduct, WPCategory } from "./types"
+import { apiAssetUrl, apiUrl } from "./api"
 
-const WP_API_URL = "https://bhaktistore.sajadvertising.com/wp-json/wp/v2"
+const WP_API_URL = apiUrl("wp-json/wp/v2")
 
 // --- WordPress API Helpers ---
 
@@ -28,15 +29,15 @@ function transformWPProduct(wp: WPProduct): Product {
     title: wp.title.rendered,
     description: wp.content.rendered,
     excerpt: wp.excerpt.rendered.replace(/<[^>]+>/g, ""),
-    image: media?.source_url || "/images/products/dress-1.jpg",
-    gallery: acf?.product_gallery?.map((img: any) => ({ url: img.url, alt: img.alt })) || [],
+    image: media?.source_url ? apiAssetUrl(media.source_url) : "/images/products/dress-1.jpg",
+    gallery: acf?.product_gallery?.map((img: any) => ({ url: apiAssetUrl(img.url), alt: img.alt })) || [],
     
     price: Number(acf?.price || 0),
     salePrice: acf?.sale_price ? Number(acf.sale_price) : undefined,
     size: acf?.size || undefined,
     
     // সাইজ গাইড ইমেজ: এসিএফ না থাকলে ডিফল্ট ইমেজ
-    size_guide: sizeGuideImg || "/images/default-size-guide.jpg", 
+    size_guide: sizeGuideImg ? apiAssetUrl(sizeGuideImg) : "/images/default-size-guide.jpg",
 
     material: acf?.material || undefined,
     isBestseller: acf?.is_bestseller || false,
@@ -203,7 +204,7 @@ function transformWPCategory(wp: WPCategory, index: number): Category {
     slug: wp.slug,
     count: wp.count,
     description: wp.description || "",
-    image: acfImage || defaultImages[index % defaultImages.length],
+    image: acfImage ? apiAssetUrl(acfImage) : defaultImages[index % defaultImages.length],
   };
 }
 
